@@ -1,0 +1,136 @@
+// Prototipo: client per il backend nuovo /bd/ del portale ARS (archivio sommari).
+// Dimostra che una POST a /bd/sommari restituisce dati CORRENTI (2026), a
+// differenza del vecchio /icaro/ che la CLI usa oggi (congelato a giugno 2025).
+// Solo stdlib. Uso: go run bdproto.go <legisl> <anno>
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/cookiejar"
+	"net/url"
+	"os"
+	"regexp"
+	"strconv"
+	"strings"
+)
+
+type sommario struct {
+	Legisl      string `json:"legisl"`
+	Data        string `json:"data"`
+	NumSeduta   string `json:"num_seduta"`
+	Commissione string `json:"commissione"`
+	Argomento   string `json:"argomento"`
+}
+
+const base = "https://dati.ars.sicilia.it"
+
+var (
+	reLi    = regexp.MustCompile(`(?s)<li>(.*?)</li>`)
+	reField = regexp.MustCompile(`(?s)<span class="simobile">([^<]*)</span>\s*</strong>\s*(?:<h3>\s*<a[^>]*>(.*?)</a>\s*</h3>)?\s*<p>\s*(.*?)\s*</p>`)
+	rePages = regexp.MustCompile(`Pagina\s+\d+\s+di\s+(\d+)`)
+	reTag   = regexp.MustCompile(`<[^>]+>`)
+	reWS    = regexp.MustCompile(`\s+`)
+)
+
+func clean(s string) string { return strings.TrimSpace(reWS.ReplaceAllString(reTag.ReplaceAllString(s, ""), " ")) }
+
+func fetchPage(c *http.Client, legisl, anno string, page int) ([]sommario, int, error) {
+	form := url.Values{}
+	form.Set("$Ilegislatura", legisl)
+	if anno != "" {
+		form.Set("anno", anno)
+	}
+	form.Set("$S$Todg", "all")
+	form.Set("$S$TTEXT", "all")
+	form.Set("page", strconv.Itoa(page))
+	req, _ := http.NewRequest("POST", base+"/bd/sommari", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Origin", base)
+	req.Header.Set("Referer", base+"/bd/sommari")
+	resp, err := c.Do(req)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	html := string(body)
+
+	total := 1
+	if m := rePages.FindStringSubmatch(html); m != nil {
+		total, _ = strconv.Atoi(m[1])
+	}
+	var out []sommario
+	for _, li := range reLi.FindAllStringSubmatch(html, -1) {
+		var s sommario
+		for _, f := range reField.FindAllStringSubmatch(li[1], -1) {
+			label, link, val := f[1], clean(f[2]), clean(f[3])
+			switch strings.TrimSpace(label) {
+			case "Legisl.":
+				s.Legisl = val
+			case "Data":
+				s.Data = val
+			case "N. Seduta":
+				s.NumSeduta = val
+			case "Commissione e Ordine del giorno":
+				s.Commissione = link
+				s.Argomento = val
+			}
+		}
+		if s.Data != "" {
+			out = append(out, s)
+		}
+	}
+	return out, total, nil
+}
+
+func main() {
+	legisl, anno := "18", ""
+	if len(os.Args) > 1 {
+		legisl = os.Args[1]
+	}
+	if len(os.Args) > 2 {
+		anno = os.Args[2]
+	}
+	jar, _ := cookiejar.New(nil)
+	c := &http.Client{Jar: jar}
+	// bootstrap sessione
+	if r, err := c.Get(base + "/bd/sommari"); err == nil {
+		r.Body.Close()
+	}
+	var all []sommario
+	first, total, err := fetchPage(c, legisl, anno, 1)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "errore:", err)
+		os.Exit(1)
+	}
+	all = append(all, first...)
+	for p := 2; p <= total; p++ {
+		recs, _, err := fetchPage(c, legisl, anno, p)
+		if err != nil {
+			break
+		}
+		all = append(all, recs...)
+	}
+	// data massima (dd/mm/yyyy -> chiave yyyymmdd)
+	maxKey, maxDate := "", ""
+	for _, s := range all {
+		p := strings.Split(s.Data, "/")
+		if len(p) == 3 {
+			k := p[2] + p[1] + p[0]
+			if k > maxKey {
+				maxKey, maxDate = k, s.Data
+			}
+		}
+	}
+	fmt.Fprintf(os.Stderr, "legisl=%s anno=%s | pagine=%d | record=%d | data più recente=%s\n", legisl, anno, total, len(all), maxDate)
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetIndent("", "  ")
+	n := len(all)
+	if n > 3 {
+		n = 3
+	}
+	enc.Encode(all[:n])
+}
