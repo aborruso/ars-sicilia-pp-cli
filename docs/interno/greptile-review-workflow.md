@@ -158,6 +158,37 @@ Tempi e contenuto:
 
   Le PR di feature ne aggiungono regolarmente 5, 7, 9, 15: il pattern reale è una entry per *patch*, non per PR. Un dissenso motivato così si chiude offrendo comunque la modifica se un maintainer la preferisce.
 
+## Controllo di deriva, in entrambe le direzioni
+
+Il flusso normale è A → publish repo, ma capita che un hand-edit venga fatto direttamente nel publish repo (durante una review, per chiudere un rilievo in fretta) e non torni mai indietro. Da quel momento A non è più la sorgente unica, e il prossimo reprint riporta a galla la versione vecchia.
+
+Confronto normalizzato di tutto l'albero, che ignora la differenza di module path:
+
+```bash
+A=/home/aborruso/printing-press/library/ars-sicilia
+P=/home/aborruso/printing-press/.publish-repo-ars-sicilia-<hash>/library/other/ars-sicilia
+cd "$A"
+git ls-files | grep -v "^docs/interno/" | while read -r f; do
+  [ -f "$P/$f" ] || { echo "SOLO IN A: $f"; continue; }
+  diff -q <(sed 's|github.com/mvanhorn/printing-press-library/library/other/ars-sicilia/|ars-sicilia-pp-cli/|g' "$P/$f") "$A/$f" >/dev/null 2>&1 \
+    || echo "DIVERSO: $f"
+done
+```
+
+Come si leggono i risultati:
+
+- `go.mod` diverso è **atteso** (module path).
+- File `SOLO IN A` sotto `docs/news-agent/`, `docs/interno/`, `.claude/`, `.pi/` e i materiali grezzi di `docs/bd-migration/` sono lavoro interno, non prodotto: giusto che non siano pubblicati.
+- Ogni altro file diverso va guardato: **in che direzione** diverge? Se è il publish a essere più ricco, va riportato in A prima che un reprint lo cancelli.
+- `.manuscripts/.../proofs/phase5-acceptance.json` diverge di suo a ogni dogfood: si rigenera, non si allinea a mano.
+
+Il caso peggiore è `.manuscripts/<run>/research.json`, che è il file da cui il printing-press rigenera README e SKILL.md: una correzione fatta solo nel publish repo, lì dentro, viene silenziosamente annullata al reprint successivo. Vale la pena confrontarlo anche con il SOURCE `~/printing-press/manuscripts/<api-slug>/<run>/research.json`, che è la copia autorevole:
+
+```bash
+diff <(jq -S . ~/printing-press/manuscripts/<api-slug>/<run>/research.json) \
+     <(jq -S . "$A/.manuscripts/<run>/research.json")
+```
+
 ## Errori da non ripetere
 
 - Lanciare `printing-press-publish` per aggiornare una PR su branch tematico → seconda PR.
@@ -165,4 +196,5 @@ Tempi e contenuto:
 - Copiare i file Go senza riscrivere gli import, o senza ricompilare nel publish tree.
 - Rispondere con un solo commento riassuntivo invece che thread per thread.
 - Rispondere prima del push, con "fixed in \<sha\>" che punta a un commit non ancora sul branch.
+- Correggere qualcosa direttamente nel publish repo senza riportarlo in A: al reprint successivo la correzione sparisce.
 - Scrivere in italiano verso `printing-press-library`: commit, PR, issue e commenti lì vanno in inglese (l'output della CLI e i suoi messaggi d'errore restano in italiano).
