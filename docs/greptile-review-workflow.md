@@ -1,0 +1,166 @@
+# Ciclo di review Greptile su una PR verso printing-press-library
+
+Come si lavorano i rilievi di Greptile su una PR aperta verso `mvanhorn/printing-press-library`, tenendo questo repo (`aborruso/ars-sicilia-pp-cli`) come sorgente unica.
+
+Il punto delicato è il passo finale: la PR **non** vive qui, vive su un branch del fork del publish repo. Portare i fix senza aprire per sbaglio una seconda PR richiede un percorso preciso.
+
+## I tre repository in gioco
+
+| Ruolo | Path / URL | A cosa serve |
+|---|---|---|
+| Sorgente (A) | `/home/aborruso/printing-press/library/ars-sicilia` → `aborruso/ars-sicilia-pp-cli` | Dove si scrive e si testa il codice. Module path `ars-sicilia-pp-cli/...` |
+| Managed clone | `/home/aborruso/printing-press/.publish-repo-ars-sicilia-<hash>` | Clone del fork già posizionato sul branch della PR. Module path `github.com/mvanhorn/printing-press-library/library/other/ars-sicilia/...` |
+| Upstream | `mvanhorn/printing-press-library` | Dove si apre la PR e gira la CI |
+
+La configurazione del managed clone sta in `/home/aborruso/printing-press/.publish-config-ars-sicilia-<hash>.json` (campi utili: `clone_path`, `module_path_base`, `access: fork`, `gh_user`).
+
+## Leggere i rilievi
+
+Greptile lascia **due cose diverse**, e servono entrambe:
+
+- un *issue comment* con sommario, confidence score ed elenco degli issue;
+- un *review comment inline* per ogni singolo rilievo, ancorato a file e riga.
+
+```bash
+# il sommario
+gh api repos/mvanhorn/printing-press-library/issues/comments/<comment-id> --jq '.body'
+
+# i rilievi inline, con id e thread di appartenenza
+gh api repos/mvanhorn/printing-press-library/pulls/<PR>/comments \
+  --jq '.[] | {id, user: .user.login, path, line, in_reply_to: .in_reply_to_id, body: (.body[0:200])}'
+```
+
+Il testo integrale dei rilievi è anche dentro gli URL dei badge "Fix All in ..." in fondo al sommario, URL-encoded: utile quando il corpo visibile è troncato.
+
+Lo stesso vale per i commenti di Copilot, che usa la stessa meccanica inline.
+
+## Correggere in A
+
+I fix si scrivono **sempre qui**, mai direttamente nel managed clone: A è la sorgente e va tenuto avanti rispetto al pubblicato.
+
+Prima di dichiarare chiuso un rilievo vale la pena controllare due cose che i fix ovvi mancano:
+
+- **Effetti collaterali sui flag di troncamento.** Se il rilievo dice "il risultato può essere riportato come non troncato", un fix che aggiunge solo record e lascia intatto il calcolo di `Truncated` si prende lo stesso commento al giro dopo.
+- **Fixture e comandi campionati.** Un nuovo hard error può far fallire un comando presente in `dogfood-results.json`, `tools-manifest.json` o nel report di verify. Si controlla prima:
+
+  ```bash
+  grep -o '"[^"]*<flag>[^"]*"' dogfood-results.json tools-manifest.json workflow-verify-report.json
+  ```
+
+Poi il giro consueto, più una verifica dal vivo del comportamento corretto (non solo dei test):
+
+```bash
+gofmt -l internal/ cmd/
+go build ./... && go vet ./... && go test ./...
+```
+
+Se il fix tocca un comportamento coperto da un patch ledger, si aggiorna la entry corrispondente in `.printing-press-patches/` (campi `summary`, `files`, `validated_outcome`) e i bullet di `README.md` sotto **Known Gaps**. `CHANGELOG.md` no: lo gestisce l'automazione delle release.
+
+Commit e push su `origin` (questo repo). Da qui in poi si parla col publish repo.
+
+## Portare i fix sulla PR
+
+**Non usare la skill `printing-press-publish` per aggiornare una PR il cui branch non si chiama `feat/<api-slug>`.** La skill cerca le PR aperte così:
+
+```bash
+gh pr list --repo mvanhorn/printing-press-library --head "aborruso:feat/ars-sicilia" --state open --author @me
+```
+
+Se la PR sta su un branch tematico (es. `feat/ars-sicilia-bd-backend`) la query torna vuota: la skill non riconosce una "own PR", vede che `library/other/ars-sicilia` è già merged e finisce nel ramo collisione, dove il percorso "Replace" imposta esplicitamente `EXISTING_PR_NUMBER=""` — cioè **apre una seconda PR** e lascia orfana quella in review.
+
+Verifica preliminare, sempre:
+
+```bash
+gh pr view <PR> --repo mvanhorn/printing-press-library --json headRefName,headRepositoryOwner,headRefOid
+gh pr list --repo mvanhorn/printing-press-library --head "<gh_user>:feat/<api-slug>" --state open --json number
+```
+
+Se il branch della PR non coincide con `feat/<api-slug>`, si aggiorna a mano.
+
+### Aggiornamento manuale del branch
+
+1. **Controllare il clone.** Deve essere sul branch della PR e allineato al remoto:
+
+   ```bash
+   cd /home/aborruso/printing-press/.publish-repo-ars-sicilia-<hash>
+   git branch --show-current
+   git ls-remote origin "refs/heads/<branch>"   # deve combaciare con HEAD locale
+   git status --short
+   ```
+
+   Il clone è spesso **sporco**: tipicamente un `registry.json` rigenerato da un run precedente della skill. Va scartato (`git checkout -- registry.json`), non deve mai finire nel commit di fix: registry e `cli-skills/pp-*/SKILL.md` li rigenera la CI dopo il merge.
+
+2. **Verificare che il publish tree sia allineato ad A pre-fix.** Se qualche file diverge già prima della copia, copiarci sopra significherebbe cancellare una modifica fatta solo lì:
+
+   ```bash
+   diff <(sed 's|github.com/mvanhorn/printing-press-library/library/other/ars-sicilia/|ars-sicilia-pp-cli/|g' "$P/$f") \
+        <(git -C "$A" show <commit-pre-fix>:"$f")
+   ```
+
+3. **Copiare i file toccati riscrivendo gli import** al module path pubblicato:
+
+   ```bash
+   sed 's|ars-sicilia-pp-cli/internal/|github.com/mvanhorn/printing-press-library/library/other/ars-sicilia/internal/|g' \
+     "$A/$f" > "$P/$f"
+   ```
+
+   File non-Go (README, patch ledger) si copiano tal quali. `internal/cli/root.go` non si tocca: la `var version` resta al valore di upstream, la stampiglia l'automazione post-merge.
+
+4. **Ricompilare e ritestare dentro il publish tree.** Un build verde in A non dice nulla sul module path riscritto:
+
+   ```bash
+   cd "$P" && go build ./... && go vet ./... && go test ./...
+   ```
+
+   `gofmt -l` segnala qui alcuni file generati (`internal/mcp/tools.go`, `internal/client/client.go`, `cmd/*-mcp/main.go`): sono preesistenti, non si riformattano.
+
+5. **Commit e push sul branch della PR.** Commit message in inglese, come tutto ciò che va verso quel repo:
+
+   ```bash
+   git add library/other/ars-sicilia
+   git commit -m "fix(ars-sicilia): ..."
+   git push origin <branch>
+   ```
+
+6. **Confermare che la PR punti al nuovo commit** (l'API può servire per qualche secondo il valore vecchio):
+
+   ```bash
+   gh pr view <PR> --repo mvanhorn/printing-press-library --json headRefOid,state
+   gh pr checks <PR> --repo mvanhorn/printing-press-library
+   ```
+
+## Rispondere a Greptile
+
+**Regola: si risponde a ogni singolo commento, nel suo thread.** Non un commento riassuntivo in fondo alla PR: ogni rilievo inline riceve la sua reply, ancorata al file e alla riga a cui si riferisce. È così che il thread si chiude e che chi rilegge la PR vede la risposta accanto al codice discusso.
+
+```bash
+gh api --method POST \
+  "repos/mvanhorn/printing-press-library/pulls/<PR>/comments/<comment-id>/replies" \
+  -F "body=@risposta.md"
+```
+
+`-F body=@file` evita di dover fare l'escape di markdown, backtick e output multi-riga sulla riga di comando. La risposta pubblicata riporta `in_reply_to_id` uguale all'id del rilievo: è la conferma che è finita nel thread giusto e non come commento nuovo.
+
+Un commento riassuntivo separato si aggiunge solo se serve una vista d'insieme (`gh pr comment <PR> --body-file ...`), **in aggiunta** alle reply, mai al posto loro.
+
+Tempi e contenuto:
+
+- **Dopo il push**, sempre: altrimenti le frasi "fixed in \<sha\>" puntano a un branch che non li ha ancora.
+- In **inglese**, come tutto ciò che va verso quel repo.
+- Per ogni rilievo accolto: lo sha del fix, cosa è cambiato e la **prova** — output reale prima/dopo, non la descrizione del fix. Vale la pena dire anche cosa NON si è fatto e perché, quando la scelta ovvia era sbagliata (es. non riempire `Record.DocID` con l'id `/bd/`, che `GetDoc` userebbe per pescare il documento sbagliato).
+- Per ogni rilievo respinto: **evidenza, non opinione**. Sul rilievo "un solo patch ledger per PR", per esempio, la storia dei merge dice il contrario:
+
+  ```bash
+  git log --diff-filter=A --format='COMMIT|%h|%s' --name-only -- 'library/*/*/.printing-press-patches/*.json'
+  ```
+
+  Le PR di feature ne aggiungono regolarmente 5, 7, 9, 15: il pattern reale è una entry per *patch*, non per PR. Un dissenso motivato così si chiude offrendo comunque la modifica se un maintainer la preferisce.
+
+## Errori da non ripetere
+
+- Lanciare `printing-press-publish` per aggiornare una PR su branch tematico → seconda PR.
+- Committare `registry.json` o `cli-skills/pp-*/SKILL.md` insieme ai fix → li rigenera la CI.
+- Copiare i file Go senza riscrivere gli import, o senza ricompilare nel publish tree.
+- Rispondere con un solo commento riassuntivo invece che thread per thread.
+- Rispondere prima del push, con "fixed in \<sha\>" che punta a un commit non ancora sul branch.
+- Scrivere in italiano verso `printing-press-library`: commit, PR, issue e commenti lì vanno in inglese (l'output della CLI e i suoi messaggi d'errore restano in italiano).
