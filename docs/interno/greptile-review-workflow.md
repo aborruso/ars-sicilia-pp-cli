@@ -108,6 +108,8 @@ Se il branch della PR non coincide con `feat/<api-slug>`, si aggiorna a mano.
 
    File non-Go (README, patch ledger) si copiano tal quali. `internal/cli/root.go` non si tocca: la `var version` resta al valore di upstream, la stampiglia l'automazione post-merge.
 
+   **La normalizzazione vale solo per i `.go`.** `README.md`, `SKILL.md` e `.goreleaser.yaml` contengono il module path pubblicato come **URL d'installazione** (`go install github.com/mvanhorn/…/cmd/ars-sicilia-pp-cli@latest`), che è corretto e identico nei due alberi: applicarci il `sed` di confronto li fa risultare `DIVERSO` quando sono identici. Vale sia al passo 2 sia nel controllo di deriva più sotto. Se un file non-Go compare come divergente, ricontrollalo **senza** normalizzazione prima di concludere alcunché.
+
 4. **Ricompilare e ritestare dentro il publish tree.** Un build verde in A non dice nulla sul module path riscritto:
 
    ```bash
@@ -180,6 +182,8 @@ git ls-files | grep -v "^docs/interno/" | while read -r f; do
     || echo "DIVERSO: $f"
 done
 ```
+
+Il ciclo sopra normalizza **tutti** i file, quindi i non-Go che citano l'URL d'installazione escono come falsi positivi: `README.md`, `SKILL.md` e `.goreleaser.yaml` vanno riconfrontati senza `sed` prima di dargli peso (vedi il passo 3). Da evitare anche `$(cat …)` / `$(sed …)` con `printf` al posto della process substitution: la command substitution mangia la newline finale e fa risultare divergente **ogni** file dell'albero.
 
 Come si leggono i risultati:
 
