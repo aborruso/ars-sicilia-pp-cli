@@ -4,6 +4,8 @@ Come si lavorano i rilievi di Greptile su una PR aperta verso `mvanhorn/printing
 
 Il punto delicato è il passo finale: la PR **non** vive qui, vive su un branch del fork del publish repo. Portare i fix senza aprire per sbaglio una seconda PR richiede un percorso preciso.
 
+Questo file sta in `docs/interno/` perché è processo, non prodotto: non va copiato nel publish repo (vedi [README](README.md) della cartella).
+
 ## I tre repository in gioco
 
 | Ruolo | Path / URL | A cosa serve |
