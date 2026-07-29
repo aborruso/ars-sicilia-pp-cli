@@ -114,7 +114,13 @@ Se il branch della PR non coincide con `feat/<api-slug>`, si aggiorna a mano.
    cd "$P" && go build ./... && go vet ./... && go test ./...
    ```
 
-   `gofmt -l` segnala qui alcuni file generati (`internal/mcp/tools.go`, `internal/client/client.go`, `cmd/*-mcp/main.go`): sono preesistenti, non si riformattano.
+   `gofmt -l` può segnalare dei file anche qui, ma **nessuno è farina del tuo sacco**: i file copiati da A arrivano già formattati (A è gofmt-pulito e la riscrittura degli import non tocca la formattazione), quindi ciò che `gofmt -l` elenca era già fuori formato sul branch — tipicamente i generati che l'upstream spedisce così. Non riformattarli. La regola robusta, invece di fidarsi di una lista fissa (che deriva nel tempo), è riformattare **solo** i file che compaiono nel tuo diff:
+
+   ```bash
+   # da (ri)formattare = intersezione tra ciò che gofmt segnala e ciò che hai toccato
+   comm -12 <(gofmt -l internal/ cmd/ | sort) \
+            <(git diff --name-only | sed 's|^library/other/ars-sicilia/||' | sort)
+   ```
 
 5. **Commit e push sul branch della PR.** Commit message in inglese, come tutto ciò che va verso quel repo:
 
