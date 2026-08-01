@@ -62,6 +62,7 @@ Alcune assenze non dipendono dal tooling: il dato non esiste a monte, nel portal
   - firmatari **completi** di un atto → `--con-firmatari` su `*/cerca`, oppure `ddl get`. Senza il flag l'output JSON di `cerca` non espone affatto un campo firmatari (le chiavi sono `data, doc_id, excerpt, legisl, numero, title, titolo, url`); con il flag l'elenco è completo e corretto. Non riportare "manca l'elenco firmatari in lista": è opt-in per costo.
   - tutta l'attività di un deputato → `deputato profilo "<nome>" --legisl N`
   - quadro completo di una commissione → `commissione dossier "<NOME>" --legisl N`
+  - un atto di cui la notizia dà il numero → **`--numero`**, presente su tutti i `cerca` (`ddl`, `leggi`, `odg`, `interrogazioni`, `interpellanze`, `mozioni`, `risoluzioni`) dal 2026-08-01. **Non cercare il numero con `--testo`**: aggancia ogni documento che lo cita e l'atto voluto finisce oltre il `--limit` — la mozione 143 compariva in 17ª posizione su 19, invisibile col limite di default.
   - stralci di un ddl → `ddl stralci <legisl> <numero>`; il verso opposto (da uno stralcio al ddl base) è il campo `stralcio` di `ddl get` e `ddl iter`. **Non dedurre la base dalla numerazione**: gli stralci del ddl 1030 sono 3030…8030, quelli del 738 sono 7381/7382, e su parte della XVII legislatura il portale non dichiara affatto la base (lì `base_dichiarata` è `false`, ed è un limite della fonte, non della CLI).
   - vocabolari controllati → `ddl materie`, `ddl iniziative`; elenco deputati → `ddl firmatari`
 - **C. Comportamento voluto** — non ri-litigare:
@@ -79,7 +80,6 @@ Alcune assenze non dipendono dal tooling: il dato non esiste a monte, nel portal
 Ancora aperti (stato al 2026-08-01):
 - **cofirmatari** non estratti durante il `sync` → `analytics --group-by cofirmatari` restituisce `[]` con un hint esplicito. Un `sync` normale NON lo risolve, serve `sync --resources ddl --deep`.
 - `ddl drift` senza snapshot storico → `mossi`/`nuovi` nulli finché non esistono due sync successivi.
-- **`--numero` manca su `odg cerca`, `interrogazioni cerca`, `mozioni cerca`** (c'è su `ddl cerca` e `leggi cerca`): cercare quegli atti per numero esce con `unknown flag`. Rilevato il 2026-08-01. Attenzione a come lo si descrive: è un filtro assente, **non** un campo non popolato né un archivio incompleto.
 
 Già risolti dal 2026-07-28 (consolidamento su backend `/bd/`, commit `9d9d42c`) — **non riproporli come gap**, e diffida di qualunque nota anteriore che li dia per aperti:
 - **`analytics --group-by oratore` funziona**: percorso **live** su `/bd/resoconti`, non legge lo store locale, e **richiede `--legisl`** (senza, esce con un errore che spiega perché: ~1000 oratori = troppe richieste). Es. `analytics --type resoconti --group-by oratore --legisl 18`. Documentato in `README.md`. La vecchia diagnosi «`.ORATOR` non è popolato in questo deployment» **non è più il criterio rilevante**: il dato arriva dal backend, non dal campo ISIS.
