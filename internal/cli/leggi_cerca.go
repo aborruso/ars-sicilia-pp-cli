@@ -13,6 +13,7 @@ func newLeggiCercaCmd(flags *rootFlags) *cobra.Command {
 		flagAnno     int
 		flagNumero   int
 		flagTesto    string
+		flagFrase    string
 		flagISIS     string
 		flagLimit    int
 		flagMaxPages int
@@ -42,6 +43,9 @@ func newLeggiCercaCmd(flags *rootFlags) *cobra.Command {
 			if flagTesto != "" {
 				params["testo"] = flagTesto
 			}
+			if flagFrase != "" {
+				params["frase"] = flagFrase
+			}
 			// L'archivio è indicizzato per articolo: senza aggregazione il
 			// --limit lo consumano gli articoli della prima legge (vedi
 			// leggi_collapse.go). Con --articoli si torna alle righe grezze.
@@ -61,6 +65,7 @@ func newLeggiCercaCmd(flags *rootFlags) *cobra.Command {
 	cmd.Flags().IntVar(&flagAnno, "anno", 0, "Anno della legge.")
 	cmd.Flags().IntVar(&flagNumero, "numero", 0, "Numero della legge.")
 	cmd.Flags().StringVar(&flagTesto, "testo", "", "Ricerca testuale libera.")
+	cmd.Flags().StringVar(&flagFrase, "frase", "", "Cerca le parole come locuzione, adiacenti e nell'ordine dato (ISIS adj). Piu' preciso di --testo, che combina le parole in AND sull'intero documento: --testo \"aree idonee\" aggancia anche chi ha le due parole in articoli diversi.")
 	cmd.Flags().StringVar(&flagISIS, "isis-query", "", "Espressione ISIS grezza che bypassa la traduzione automatica dei flag (escape hatch power-user).")
 	cmd.Flags().IntVar(&flagLimit, "limit", 10, "Max leggi da restituire (con --articoli: max righe-articolo).")
 	cmd.Flags().IntVar(&flagMaxPages, "max-pages", 0, "Pagine massime da scaricare (0 = auto da --limit).")
