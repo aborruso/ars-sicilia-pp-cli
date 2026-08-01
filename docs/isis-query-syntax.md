@@ -43,6 +43,29 @@ con le sigle di campo verificate su questa CLI.
 Nota: la **commissione** si cerca per nome ordinale (`PRIMA`…`SESTA`) sul campo `COMMIS`; il
 codice numerico `CODCOM` non è indicizzato. La CLI mappa automaticamente `--codcom 6` → `SESTA`.
 
+### Dal DDL base ai suoi stralci (free-text sul numero)
+
+Gli stralci non hanno un campo proprio: il legame sta nel **riferimento testuale** che ogni
+stralcio porta (`ddl n. 1030/A Stralcio IV`), indicizzato nel testo libero. Quindi il numero
+base cercato come testo recupera l'intera famiglia:
+
+```bash
+# I ddl che citano il 1030: i suoi stralci (3030…8030) più il ddl base stesso
+ars-sicilia-pp-cli ddl cerca --legisl 18 --testo "1030"
+```
+
+**Trappola:** cercare la forma completa con la barra restituisce **zero** — la `/` rompe la
+query ISIS.
+
+```bash
+ars-sicilia-pp-cli ddl cerca --legisl 18 --testo "1030/A"   # → 0 risultati
+```
+
+Il free-text aggancia anche righe che citano quel numero per altri motivi, quindi va filtrato
+sul marcatore `stralcio`. `ddl stralci <legisl> <numero>` fa già tutto questo — usa il comando,
+non la query grezza: applica anche la deduplica (il portale ripete righe, alcune con excerpt
+vuoto) e distingue le basi dichiarate da quelle che il portale non dichiara.
+
 ### Dalla legge al DDL d'origine (`P010`/`P012`)
 
 Un DDL confluito in legge registra la legge di destinazione nei campi `P010`/`P012`, nella

@@ -309,13 +309,23 @@ func runGetExtra(cmd *cobra.Command, flags *rootFlags, archiveSlug string, legis
 	// caller to parse fields.Firmatari by hand. Was ddl-only: interrogazioni
 	// get et al. left the raw string in place, forcing a second parsing path
 	// for any consumer iterating across atto types.
+	var firm []firmatario
 	if _, ok := arc.FieldMap["firmatario"]; ok {
-		if firm := docFirmatari(doc); len(firm) > 0 {
-			return printJSONFiltered(cmd.OutOrStdout(), struct {
-				icaro.Doc
-				Firmatari []firmatario `json:"firmatari"`
-			}{doc, firm}, flags)
-		}
+		firm = docFirmatari(doc)
+	}
+	// Sui ddl il portale dichiara nel campo "Riferimenti" se il documento è lo
+	// stralcio di un altro ddl, e di quale: si espone come dato strutturato
+	// invece di lasciarlo dentro una stringa (vedi ddl_stralci.go).
+	var stralcio *stralcioOut
+	if arc.Slug == "ddl" {
+		stralcio = stralcioDaTesti(numero, doc.Fields["Riferimenti"], recs[0].Excerpt)
+	}
+	if len(firm) > 0 || stralcio != nil {
+		return printJSONFiltered(cmd.OutOrStdout(), struct {
+			icaro.Doc
+			Firmatari []firmatario `json:"firmatari,omitempty"`
+			Stralcio  *stralcioOut `json:"stralcio,omitempty"`
+		}{doc, firm, stralcio}, flags)
 	}
 	// printJSONFiltered (not the bare writeJSON) so --select/--compact/--csv
 	// behave the same as on generator-emitted commands — writeJSON always

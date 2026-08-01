@@ -62,6 +62,7 @@ Alcune assenze non dipendono dal tooling: il dato non esiste a monte, nel portal
   - firmatari **completi** di un atto → `--con-firmatari` su `*/cerca`, oppure `ddl get`. Senza il flag l'output JSON di `cerca` non espone affatto un campo firmatari (le chiavi sono `data, doc_id, excerpt, legisl, numero, title, titolo, url`); con il flag l'elenco è completo e corretto. Non riportare "manca l'elenco firmatari in lista": è opt-in per costo.
   - tutta l'attività di un deputato → `deputato profilo "<nome>" --legisl N`
   - quadro completo di una commissione → `commissione dossier "<NOME>" --legisl N`
+  - stralci di un ddl → `ddl stralci <legisl> <numero>`; il verso opposto (da uno stralcio al ddl base) è il campo `stralcio` di `ddl get` e `ddl iter`. **Non dedurre la base dalla numerazione**: gli stralci del ddl 1030 sono 3030…8030, quelli del 738 sono 7381/7382, e su parte della XVII legislatura il portale non dichiara affatto la base (lì `base_dichiarata` è `false`, ed è un limite della fonte, non della CLI).
   - vocabolari controllati → `ddl materie`, `ddl iniziative`; elenco deputati → `ddl firmatari`
 - **C. Comportamento voluto** — non ri-litigare:
   - la ricerca ISIS fa **match letterale sui campi indicizzati**, non è semantica: un termine giornalistico che dà 0 va riprovato col lessico normativo o con la radice `$` prima di dedurre qualsiasi cosa. Non è un bug.
