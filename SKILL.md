@@ -161,7 +161,7 @@ These capabilities aren't available in any other tool for this API.
 
 **leggi** — Leggi della Regione Siciliana (archivio 201): testo storico delle leggi regionali.
 
-- `ars-sicilia-pp-cli leggi cerca` — Cerca leggi regionali per legislatura, anno, numero o testo.
+- `ars-sicilia-pp-cli leggi cerca` — Cerca leggi regionali per legislatura, anno, numero o testo. Restituisce **una riga per legge**, non per articolo: l'archivio è indicizzato per articolo e senza aggregazione il `--limit` lo consumavano gli articoli della prima legge (alla domanda «quali leggi nel 2025?» rispondeva con una sola legge). `articoli_trovati` conta gli articoli agganciati **da questa ricerca**, non quelli della legge. Con `--articoli` tornano le righe per articolo: servono con `--testo`, per sapere in quale articolo ricorre il termine. Se la finestra di righe finisce prima di completare le leggi chieste, un avviso su stderr lo dice — **leggilo**, altrimenti un elenco corto sembra completo.
 - `ars-sicilia-pp-cli leggi get` — Scarica una singola legge regionale.
 
 **mozioni** — Mozioni parlamentari (archivio 235).

@@ -16,6 +16,7 @@ func newLeggiCercaCmd(flags *rootFlags) *cobra.Command {
 		flagISIS     string
 		flagLimit    int
 		flagMaxPages int
+		flagArticoli bool
 	)
 
 	cmd := &cobra.Command{
@@ -41,10 +42,19 @@ func newLeggiCercaCmd(flags *rootFlags) *cobra.Command {
 			if flagTesto != "" {
 				params["testo"] = flagTesto
 			}
-			return runCerca(cmd, flags, "leggi", cercaParams{
+			// L'archivio è indicizzato per articolo: senza aggregazione il
+			// --limit lo consumano gli articoli della prima legge (vedi
+			// leggi_collapse.go). Con --articoli si torna alle righe grezze.
+			p := cercaParams{
 				Params: params, ISISRaw: flagISIS,
 				Limit: flagLimit, MaxPages: flagMaxPages,
-			})
+			}
+			if !flagArticoli {
+				p.AggregaLeggi = true
+				p.LimitLeggi = flagLimit
+				p.Limit = leggiRawLimit(flagLimit)
+			}
+			return runCerca(cmd, flags, "leggi", p)
 		},
 	}
 	cmd.Flags().IntVar(&flagLegisl, "legisl", 0, "Legislatura (es. 18 per XVIII).")
@@ -52,8 +62,9 @@ func newLeggiCercaCmd(flags *rootFlags) *cobra.Command {
 	cmd.Flags().IntVar(&flagNumero, "numero", 0, "Numero della legge.")
 	cmd.Flags().StringVar(&flagTesto, "testo", "", "Ricerca testuale libera.")
 	cmd.Flags().StringVar(&flagISIS, "isis-query", "", "Espressione ISIS grezza che bypassa la traduzione automatica dei flag (escape hatch power-user).")
-	cmd.Flags().IntVar(&flagLimit, "limit", 10, "Max risultati da scaricare.")
+	cmd.Flags().IntVar(&flagLimit, "limit", 10, "Max leggi da restituire (con --articoli: max righe-articolo).")
 	cmd.Flags().IntVar(&flagMaxPages, "max-pages", 0, "Pagine massime da scaricare (0 = auto da --limit).")
+	cmd.Flags().BoolVar(&flagArticoli, "articoli", false, "Una riga per articolo invece che una per legge: mostra quali articoli la ricerca ha agganciato (con --testo dice dove ricorre il termine).")
 	cmd.Flags().String("escludi", "", "Escludi i documenti che contengono questo termine (ISIS NOT).")
 	return cmd
 }
