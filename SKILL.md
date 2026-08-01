@@ -221,10 +221,11 @@ Timeline del DDL 1153, mostrando solo i campi essenziali — riduce il payload p
 ### Network di co-firmatari su DDL
 
 ```bash
+ars-sicilia-pp-cli sync --resources ddl --deep
 ars-sicilia-pp-cli analytics --type ddl --group-by cofirmatari --limit 30 --csv
 ```
 
-Produce un CSV con le coppie di deputati che firmano DDL insieme — pronto per import in `duckdb` o gephi.
+Produce un CSV con le coppie di deputati che firmano DDL insieme — pronto per import in `duckdb` o gephi. **La deep sync è obbligatoria**: i firmatari stanno solo nelle schede di dettaglio, quindi senza di essa il comando restituisce `[]` (con un hint su stderr) — risultato vuoto per mancanza di dati locali, non per assenza di co-firme.
 
 ### Drift settimanale dei DDL
 

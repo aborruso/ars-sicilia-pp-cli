@@ -234,10 +234,11 @@ Timeline del DDL 1153, mostrando solo i campi essenziali — riduce il payload p
 ### Network di co-firmatari su DDL
 
 ```bash
+ars-sicilia-pp-cli sync --resources ddl --deep
 ars-sicilia-pp-cli analytics --type ddl --group-by cofirmatari --limit 30 --csv
 ```
 
-Produce un CSV con le coppie di deputati che firmano DDL insieme — pronto per import in `duckdb` o gephi.
+Produce un CSV con le coppie di deputati che firmano DDL insieme — pronto per import in `duckdb` o gephi. **La deep sync è obbligatoria**: senza, il comando restituisce `[]` (con un hint su stderr), perché i firmatari stanno solo nelle schede di dettaglio.
 
 ### Classifica DDL per proponente o gruppo (1 richiesta, senza sync)
 
@@ -259,10 +260,11 @@ Confronta lo stato dell'iter rispetto a una settimana fa — i DDL che si sono m
 ### Analytics sui cofirmatari
 
 ```bash
+ars-sicilia-pp-cli sync --resources ddl --legisl 18 --deep
 ars-sicilia-pp-cli analytics --type ddl --group-by cofirmatari --limit 20 --legisl 18 --json
 ```
 
-Top 20 coppie di deputati che firmano insieme DDL nella XVIII legislatura — aggregazione locale sul DB sincronizzato.
+Top 20 coppie di deputati che firmano insieme DDL nella XVIII legislatura — aggregazione locale sul DB sincronizzato, che va popolato con una **deep sync**: senza, il risultato è `[]`.
 
 ### Ricerca per tema (vocabolario materie)
 
