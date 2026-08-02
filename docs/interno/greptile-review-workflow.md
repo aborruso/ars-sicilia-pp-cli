@@ -99,6 +99,31 @@ Se il branch della PR non coincide con `feat/<api-slug>`, si aggiorna a mano.
         <(git -C "$A" show <commit-pre-fix>:"$f")
    ```
 
+   **Il controllo va rifatto a ogni giro, sui file di quel giro.** Non è un passo d'apertura della sessione: se in una stessa giornata si fanno tre push, i file del terzo giro non sono stati verificati dal primo. È il modo in cui la deriva passa inosservata.
+
+   **La divergenza pericolosa è quella opposta a quella che ti aspetti.** Il caso ovvio — il publish più avanti di A per un hand-edit fatto in review — è raro. Quello che capita davvero è **A più avanti del branch**, perché un commit fatto qui non è mai stato portato: il file diverge di centinaia di righe e copiarlo trascina nel commit lavoro che il messaggio non menziona. Il sintomo si legge in una riga, e va guardato *prima* di committare:
+
+   ```bash
+   git -C "$P" diff --stat library/other/ars-sicilia/<file>
+   ```
+
+   Se il conteggio non somiglia a ciò che hai scritto tu, fermati: hai un commit non portato sotto le mani. Per capire quale:
+
+   ```bash
+   git -C "$A" log --oneline -- <file>            # cosa è successo qui
+   git -C "$P" log --oneline -- library/other/ars-sicilia/<file>   # cosa è arrivato là
+   ```
+
+   Non si risolve rinunciando: A è la sorgente unica e quel lavoro va pubblicato comunque. Si risolve **separando i commit** — prima il backport, ricostruito dalla versione di A a quel commit, poi il tuo:
+
+   ```bash
+   git -C "$A" show <commit-arretrato>:<file> | sed 's|ars-sicilia-pp-cli/internal/|github.com/…/internal/|g' > "$P/<file>"
+   # commit 1: il backport, con nota che è prerequisito del successivo
+   # poi si ricopia la versione corrente di A e si fa il commit 2, il proprio
+   ```
+
+   Vale anche per il **patch ledger**: un commit non portato ha lasciato indietro anche il suo `.json`, che va nello stesso commit di backport. E attenzione quando la propria modifica vive **dentro** il codice arretrato (una riga aggiunta a una funzione che sul branch non esiste ancora): lì i due commit non sono separabili per scelta, lo sono per necessità.
+
 3. **Copiare i file toccati riscrivendo gli import** al module path pubblicato:
 
    ```bash
@@ -116,13 +141,21 @@ Se il branch della PR non coincide con `feat/<api-slug>`, si aggiorna a mano.
    cd "$P" && go build ./... && go vet ./... && go test ./...
    ```
 
-   `gofmt -l` può segnalare dei file anche qui, ma **nessuno è farina del tuo sacco**: i file copiati da A arrivano già formattati (A è gofmt-pulito e la riscrittura degli import non tocca la formattazione), quindi ciò che `gofmt -l` elenca era già fuori formato sul branch — tipicamente i generati che l'upstream spedisce così. Non riformattarli. La regola robusta, invece di fidarsi di una lista fissa (che deriva nel tempo), è riformattare **solo** i file che compaiono nel tuo diff:
+   `gofmt -l` può segnalare dei file anche qui, ma **quasi nessuno è farina del tuo sacco**: i file copiati da A arrivano già formattati, quindi ciò che `gofmt -l` elenca era già fuori formato sul branch — tipicamente i generati che l'upstream spedisce così. Non riformattarli. La regola robusta, invece di fidarsi di una lista fissa (che deriva nel tempo), è riformattare **solo** i file che compaiono nel tuo diff:
 
    ```bash
    # da (ri)formattare = intersezione tra ciò che gofmt segnala e ciò che hai toccato
    comm -12 <(gofmt -l internal/ cmd/ | sort) \
             <(git diff --name-only | sed 's|^library/other/ars-sicilia/||' | sort)
    ```
+
+   **L'intersezione però dà un falso positivo su un caso ricorrente.** La riscrittura del module path cambia l'ordine alfabetico degli import (`ars-sicilia-pp-cli/…` e `github.com/mvanhorn/…` non ordinano allo stesso modo), quindi un file può essere gofmt-pulito in A e fuori formato nel publish tree **senza che tu l'abbia toccato male** — succede su `internal/mcp/tools.go`. Prima di riformattare, controlla se la non-conformità preesisteva:
+
+   ```bash
+   git -C "$P" show HEAD:library/other/ars-sicilia/<file> > /tmp/prima.go && gofmt -l /tmp/prima.go
+   ```
+
+   Se era già fuori formato, **lascialo**: riformattarlo aggiunge al diff un riordino di import che non c'entra con il fix e che la review deve leggersi.
 
 5. **Commit e push sul branch della PR.** Commit message in inglese, come tutto ciò che va verso quel repo:
 
@@ -202,6 +235,9 @@ diff <(jq -S . ~/printing-press/manuscripts/<api-slug>/<run>/research.json) \
 ## Errori da non ripetere
 
 - Lanciare `printing-press-publish` per aggiornare una PR su branch tematico → seconda PR.
+- Copiare un file senza guardare `git diff --stat` prima di committare → ci si porta dentro un commit mai pubblicato, sotto un messaggio che parla d'altro. Successo il 2026-08-02 con `internal/mcp/tools.go`: il diff era di 191 righe invece di 9, perché il commit del giorno prima non era mai arrivato sul branch.
+- Rifare la verifica di deriva solo all'inizio della sessione → i file toccati nei giri successivi non sono coperti.
+- Riformattare un file che `gofmt -l` segnala nel publish tree senza controllare se lo era già: sui generati l'ordine degli import cambia con il module path, e il riordino finisce nel diff del fix.
 - Committare `registry.json` o `cli-skills/pp-*/SKILL.md` insieme ai fix → li rigenera la CI.
 - Copiare i file Go senza riscrivere gli import, o senza ricompilare nel publish tree.
 - Rispondere con un solo commento riassuntivo invece che thread per thread.
