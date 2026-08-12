@@ -12,7 +12,6 @@ package icaroclient
 import (
 	"context"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -761,37 +760,23 @@ func romanToArabic(s string) string {
 }
 
 // post esegue una POST x-www-form-urlencoded usando il jar/limiter del Client.
+// Come la GET, viene ritentata se il portale tronca la risposta: è una ricerca,
+// quindi rigiocarla non ha effetti collaterali.
 func (c *Client) post(ctx context.Context, rawURL string, form url.Values) (string, error) {
-	c.limiter.Wait()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, rawURL, strings.NewReader(form.Encode()))
-	if err != nil {
-		return "", err
-	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	if c.UserAgent != "" {
-		req.Header.Set("User-Agent", c.UserAgent)
-	}
-	req.Header.Set("Origin", c.BaseURL)
-	req.Header.Set("Referer", rawURL)
-	req.Header.Set("Accept-Language", "it-IT,it;q=0.9")
-	resp, err := c.HTTPClient.Do(req)
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode == 429 {
-		c.limiter.OnRateLimit()
-		return "", &HTTPRateLimitError{URL: rawURL}
-	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 400 {
-		return "", fmt.Errorf("unexpected status %d for %s", resp.StatusCode, rawURL)
-	}
-	raw, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", err
-	}
-	c.limiter.OnSuccess()
-	return string(raw), nil
+	return c.read(ctx, rawURL, func() (*http.Request, error) {
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, rawURL, strings.NewReader(form.Encode()))
+		if err != nil {
+			return nil, err
+		}
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		if c.UserAgent != "" {
+			req.Header.Set("User-Agent", c.UserAgent)
+		}
+		req.Header.Set("Origin", c.BaseURL)
+		req.Header.Set("Referer", rawURL)
+		req.Header.Set("Accept-Language", "it-IT,it;q=0.9")
+		return req, nil
+	})
 }
 
 // SpeakerCount è il numero di sedute d'Aula in cui un oratore è intervenuto.

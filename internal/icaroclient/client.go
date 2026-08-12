@@ -277,37 +277,98 @@ func (c *Client) fetchPage(ctx context.Context, arc Archive, page int) ([]Record
 	return rows, totalPages, nil
 }
 
-// get issues a GET against the URL using the client's session jar.
-// The adaptive limiter paces requests and backs off on 429 responses.
-func (c *Client) get(ctx context.Context, rawURL string) (string, error) {
-	c.limiter.Wait()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
-	if err != nil {
-		return "", err
-	}
-	if c.UserAgent != "" {
-		req.Header.Set("User-Agent", c.UserAgent)
-	}
-	req.Header.Set("Accept-Language", "it-IT,it;q=0.9")
-	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9")
+// transientAttempts è quante volte una singola lettura HTTP viene tentata prima
+// di arrendersi. Il portale tronca le risposte a intermittenza — misurato il
+// 2026-08-12: 6 corpi tagliati a metà su 20 GET dello stesso URL, identico su
+// HTTP/2 e su HTTP/1.1, quindi non è un problema di protocollo — e senza
+// ritentare un comando su tre falliva per nulla. Tre tentativi portano il
+// fallimento di una lettura singola sotto il 3%. Alzare ancora questo numero
+// non è la risposta per i comandi che fanno decine di richieste in fila: lì
+// serve tollerare i buchi, non moltiplicare i tentativi.
+const transientAttempts = 3
+
+// retryDelay è l'attesa prima del tentativo successivo. Corta di proposito: il
+// troncamento è istantaneo e indipendente da un tentativo all'altro, non è
+// congestione da smaltire. Attese lunghe raddoppierebbero i tempi dei comandi
+// senza alzare la probabilità di successo.
+func retryDelay(attempt int) time.Duration { return time.Duration(attempt) * 200 * time.Millisecond }
+
+// readOnce esegue una richiesta e ne legge il corpo. Il secondo valore dice se
+// vale la pena ritentare: sì per gli errori di trasporto (connessione caduta,
+// corpo troncato a metà), no per le risposte che il server ha completato e che
+// dicono qualcosa di definitivo — un 404 ritentato resta un 404.
+func (c *Client) readOnce(req *http.Request, rawURL string) (body string, retryable bool, err error) {
 	resp, err := c.HTTPClient.Do(req)
 	if err != nil {
-		return "", err
+		return "", true, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == 429 {
 		c.limiter.OnRateLimit()
-		return "", &HTTPRateLimitError{URL: rawURL}
+		return "", false, &HTTPRateLimitError{URL: rawURL}
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 400 {
-		return "", fmt.Errorf("unexpected status %d for %s", resp.StatusCode, rawURL)
+		return "", false, fmt.Errorf("unexpected status %d for %s", resp.StatusCode, rawURL)
 	}
 	raw, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return "", err
+		// Qui cade il troncamento: gli header e lo status sono arrivati, il
+		// corpo no. È l'errore che si vedeva come «stream error … INTERNAL_ERROR».
+		return "", true, err
 	}
-	c.limiter.OnSuccess()
-	return string(raw), nil
+	return string(raw), false, nil
+}
+
+// read esegue una lettura HTTP ritentandola se il portale la tronca. build
+// costruisce una richiesta nuova a ogni tentativo: una *http.Request consumata
+// non si può rigiocare. Il limiter viene interpellato prima di ogni tentativo,
+// perché ognuno è una richiesta vera verso il portale, e avvisato del successo
+// una volta sola, alla fine.
+func (c *Client) read(ctx context.Context, rawURL string, build func() (*http.Request, error)) (string, error) {
+	var lastErr error
+	for attempt := 1; attempt <= transientAttempts; attempt++ {
+		if attempt > 1 {
+			select {
+			case <-ctx.Done():
+				return "", ctx.Err()
+			case <-time.After(retryDelay(attempt - 1)):
+			}
+		}
+		c.limiter.Wait()
+		req, err := build()
+		if err != nil {
+			return "", err
+		}
+		body, retryable, err := c.readOnce(req, rawURL)
+		if err == nil {
+			c.limiter.OnSuccess()
+			return body, nil
+		}
+		lastErr = err
+		// Un ctx scaduto o annullato non è il portale che sbaglia: è chi chiama
+		// che non aspetta più. Ritentare allungherebbe soltanto l'attesa.
+		if !retryable || ctx.Err() != nil {
+			return "", err
+		}
+	}
+	return "", lastErr
+}
+
+// get issues a GET against the URL using the client's session jar.
+// The adaptive limiter paces requests and backs off on 429 responses.
+func (c *Client) get(ctx context.Context, rawURL string) (string, error) {
+	return c.read(ctx, rawURL, func() (*http.Request, error) {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+		if err != nil {
+			return nil, err
+		}
+		if c.UserAgent != "" {
+			req.Header.Set("User-Agent", c.UserAgent)
+		}
+		req.Header.Set("Accept-Language", "it-IT,it;q=0.9")
+		req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9")
+		return req, nil
+	})
 }
 
 // Source returns the URL that would have been used as the entry point in a
