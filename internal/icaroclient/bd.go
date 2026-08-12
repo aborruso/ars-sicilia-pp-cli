@@ -386,7 +386,7 @@ func (c *Client) searchBD(ctx context.Context, arc Archive, opts SearchOptions) 
 				// Un risultato vuoto direbbe "non è mai intervenuto", che è
 				// un'altra affermazione: qui il nome non esiste in anagrafica.
 				return nil, &UnresolvedFilterError{Filtro: "--oratore", Valore: orat, Legisl: legisl,
-					Rimedio: "Prova con il solo cognome, o con una porzione del nome.",
+					Rimedio:     "Prova con il solo cognome, o con una porzione del nome.",
 					Disponibili: suggestOptionNames(opts, orat, legisl)}
 			}
 			form[spec.speakerField] = ids
@@ -942,18 +942,23 @@ func (c *Client) CommissioniDisponibili(ctx context.Context, legisl string) ([]s
 // legislatura data e, per ciascuno, conta le sedute (una POST per oratore). anno
 // opzionale restringe l'anno. progress, se non nil, è chiamato ad ogni oratore.
 // Richiede legisl (senza, gli oratori sarebbero ~1000 = troppe richieste).
-func (c *Client) SpeakerSessionCounts(ctx context.Context, legisl, anno string, progress func(done, total int)) ([]SpeakerCount, error) {
+//
+// Il secondo valore elenca gli oratori che il backend non ha misurato: sono 91
+// richieste in fila per la legislatura XVIII, e su un portale che ne tronca una
+// ogni tanto pretenderle tutte significa non avere mai la classifica. Chi chiama
+// deve dichiarare quei nomi, non nasconderli in una classifica che sembra piena.
+func (c *Client) SpeakerSessionCounts(ctx context.Context, legisl, anno string, progress func(done, total int)) ([]SpeakerCount, []string, error) {
 	if strings.TrimSpace(legisl) == "" {
-		return nil, fmt.Errorf("legislatura richiesta per la classifica oratori")
+		return nil, nil, fmt.Errorf("legislatura richiesta per la classifica oratori")
 	}
 	spec, ok := bdArchives["resoconti"]
 	if !ok {
-		return nil, fmt.Errorf("archivio resoconti non configurato per /bd/")
+		return nil, nil, fmt.Errorf("archivio resoconti non configurato per /bd/")
 	}
 	bdURL := c.BaseURL + "/bd/" + spec.path
 	sessionHTML, err := c.get(ctx, bdURL)
 	if err != nil {
-		return nil, fmt.Errorf("bd session (resoconti): %w", err)
+		return nil, nil, fmt.Errorf("bd session (resoconti): %w", err)
 	}
 	var sel []bdOption
 	for _, s := range parseSelectOptions(sessionHTML, spec.speakerField) {
@@ -962,9 +967,10 @@ func (c *Client) SpeakerSessionCounts(ctx context.Context, legisl, anno string, 
 		}
 	}
 	out := make([]SpeakerCount, 0, len(sel))
+	var persi []string
 	for i, s := range sel {
 		if ctx.Err() != nil {
-			return out, ctx.Err()
+			return out, persi, ctx.Err()
 		}
 		form := url.Values{}
 		form.Set("$Ilegislatura", legisl)
@@ -976,7 +982,17 @@ func (c *Client) SpeakerSessionCounts(ctx context.Context, legisl, anno string, 
 		form.Set("page", "1")
 		body, err := c.post(ctx, bdURL, form)
 		if err != nil {
-			return out, err
+			// Una richiesta persa non deve portarsi via le novanta riuscite.
+			// Con un oratore per richiesta e un backend che tronca a
+			// intermittenza, arrendersi al primo errore significava non vedere
+			// mai la classifica: si annota chi manca e si prosegue. Chi legge
+			// deve saperlo — una classifica parziale spacciata per completa
+			// sarebbe la stessa bugia del not-found sui documenti.
+			persi = append(persi, s.Name)
+			if progress != nil {
+				progress(i+1, len(sel))
+			}
+			continue
 		}
 		n := 0
 		if m := reBDCount.FindStringSubmatch(body); m != nil {
@@ -987,6 +1003,12 @@ func (c *Client) SpeakerSessionCounts(ctx context.Context, legisl, anno string, 
 			progress(i+1, len(sel))
 		}
 	}
+	// Zero misurati non è una classifica parziale, è un comando fallito: dirlo
+	// come errore invece di restituire una lista vuota, che si leggerebbe come
+	// «nessuno è mai intervenuto».
+	if len(out) == 0 && len(persi) > 0 {
+		return nil, persi, fmt.Errorf("classifica oratori: nessuno dei %d oratori misurato, il backend /bd/ non ha risposto", len(persi))
+	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Count > out[j].Count })
-	return out, nil
+	return out, persi, nil
 }

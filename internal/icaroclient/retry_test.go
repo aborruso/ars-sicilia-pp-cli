@@ -158,3 +158,76 @@ func TestReadNonRitentaSeIlContestoEAnnullato(t *testing.T) {
 		t.Errorf("richieste = %d: con il contesto annullato non si ritenta", chiamate)
 	}
 }
+
+// La classifica oratori è una richiesta per oratore — 91 per la legislatura
+// XVIII — e finché bastava un errore per abbandonare tutto, su un portale che
+// ne tronca una ogni tanto la classifica non arrivava mai. Ora chi non risponde
+// viene elencato a parte e gli altri restano.
+func TestSpeakerSessionCountsTieneIRiusciti(t *testing.T) {
+	const form = `<select id="$Ispeakers" name="$Ispeakers" multiple="multiple">
+<option  value="1" data-legs="18">Rossi Anna</option>
+<option  value="2" data-legs="18">Bianchi Mario</option>
+<option  value="3" data-legs="18">Verdi Luisa</option>
+</select>`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			fmt.Fprint(w, form)
+			return
+		}
+		r.ParseForm()
+		// L'oratore 2 non viene mai misurato: il portale tronca ogni volta.
+		if r.PostForm.Get("$Ispeakers") == "2" {
+			w.Header().Set("Content-Length", "4096")
+			w.WriteHeader(http.StatusOK)
+			io.WriteString(w, "<html>meta")
+			panic(http.ErrAbortHandler)
+		}
+		fmt.Fprint(w, "<html>Trovati 7 risultati</html>")
+	}))
+	srv.Config.ErrorLog = nil
+	defer srv.Close()
+
+	counts, persi, err := clientDiProva(t, srv.URL).SpeakerSessionCounts(context.Background(), "18", "", nil)
+	if err != nil {
+		t.Fatalf("SpeakerSessionCounts: due oratori su tre erano misurabili, invece: %v", err)
+	}
+	if len(counts) != 2 {
+		t.Errorf("oratori misurati = %d, attesi 2: %+v", len(counts), counts)
+	}
+	if len(persi) != 1 || persi[0] != "Bianchi Mario" {
+		t.Errorf("oratori persi = %v, atteso [Bianchi Mario]", persi)
+	}
+	for _, sc := range counts {
+		if sc.Count != 7 {
+			t.Errorf("conteggio di %s = %d, atteso 7", sc.Name, sc.Count)
+		}
+	}
+}
+
+// Zero misurati non è una classifica parziale: è un comando fallito. Se uscisse
+// come lista vuota si leggerebbe «nessuno è mai intervenuto», che è falso.
+func TestSpeakerSessionCountsFallisceSeNessunoRisponde(t *testing.T) {
+	const form = `<select id="$Ispeakers" name="$Ispeakers" multiple="multiple">
+<option  value="1" data-legs="18">Rossi Anna</option>
+</select>`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			fmt.Fprint(w, form)
+			return
+		}
+		w.Header().Set("Content-Length", "4096")
+		w.WriteHeader(http.StatusOK)
+		io.WriteString(w, "<html>meta")
+		panic(http.ErrAbortHandler)
+	}))
+	srv.Config.ErrorLog = nil
+	defer srv.Close()
+
+	counts, persi, err := clientDiProva(t, srv.URL).SpeakerSessionCounts(context.Background(), "18", "", nil)
+	if err == nil {
+		t.Fatalf("attesa una classifica fallita, invece counts=%v persi=%v", counts, persi)
+	}
+	if counts != nil {
+		t.Errorf("counts = %v, atteso nil: una classifica vuota si legge come «nessuno è intervenuto»", counts)
+	}
+}

@@ -176,9 +176,21 @@ func runOratoreAnalyticsLive(cmd *cobra.Command, flags *rootFlags, legisl, limit
 			fmt.Fprintln(os.Stderr)
 		}
 	}
-	counts, err := c.SpeakerSessionCounts(ctx, itoa(legisl), "", progress)
+	counts, persi, err := c.SpeakerSessionCounts(ctx, itoa(legisl), "", progress)
 	if err != nil {
 		return err
+	}
+	// Sempre su stderr, come il caveat su --legisl qui sopra: lo stdout resta
+	// JSON/CSV puro. Una classifica a cui manca qualcuno non può però uscire
+	// muta: chi la legge la userebbe per dire «è intervenuto meno degli altri»,
+	// quando in realtà non l'abbiamo misurato.
+	if len(persi) > 0 {
+		soggetto := fmt.Sprintf("%d oratori su %d non misurati", len(persi), len(persi)+len(counts))
+		if len(persi) == 1 {
+			soggetto = fmt.Sprintf("1 oratore su %d non misurato", len(counts)+1)
+		}
+		fmt.Fprintf(os.Stderr, "nota: classifica parziale — %s (il backend /bd/ non ha risposto): %s. Ripeti il comando per completarla.\n",
+			soggetto, elencoTroncato(persi, 5))
 	}
 	rows := make([]analyticsRow, 0, len(counts))
 	for _, sc := range counts {
@@ -424,4 +436,14 @@ func writeAnalyticsCSV(w interface{ Write(p []byte) (int, error) }, rows []analy
 		fmt.Fprintf(w, "%s,%d,%s\n", csvEscape(r.Chiave), r.Conteggio, csvEscape(r.Note))
 	}
 	return nil
+}
+
+// elencoTroncato rende leggibile una lista di nomi in un avviso di una riga:
+// oltre `max` nomi si dice quanti ne restano invece di riversarli tutti nel
+// terminale. Novantuno nomi in un `nota:` non li legge nessuno.
+func elencoTroncato(nomi []string, max int) string {
+	if len(nomi) <= max {
+		return strings.Join(nomi, ", ")
+	}
+	return strings.Join(nomi[:max], ", ") + fmt.Sprintf(" e altri %d", len(nomi)-max)
 }
