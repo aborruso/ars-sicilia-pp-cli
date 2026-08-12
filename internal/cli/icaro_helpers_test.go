@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
@@ -482,4 +483,43 @@ func TestFlatRecordsTitoloSempreValorizzato(t *testing.T) {
 			t.Errorf("riga %d: titolo = %q, want %q", i, titolo, recs[i].Title)
 		}
 	}
+}
+
+// Il `get` che non produce il documento ha due esiti diversi da tenere
+// distinti: il backend ha risposto e il record non c'è, oppure il backend non
+// ha risposto affatto. Fino al 2026-08-12 finivano entrambi in «nessun
+// documento trovato», che sul secondo caso afferma il falso: la seduta 268
+// esisteva, era il portale a troncare le risposte.
+func TestGetMissingErr(t *testing.T) {
+	t.Run("backend risponde, record assente", func(t *testing.T) {
+		err := getMissingErr("resoconti", 18, 999, nil)
+		if !strings.Contains(err.Error(), "nessun documento trovato") {
+			t.Errorf("il not-found vero deve restare tale, ho avuto: %v", err)
+		}
+	})
+
+	t.Run("backend non risponde", func(t *testing.T) {
+		bdErr := errors.New("bd session (resoconti): stream error: stream ID 1; INTERNAL_ERROR")
+		err := getMissingErr("resoconti", 18, 268, bdErr)
+		if strings.Contains(err.Error(), "nessun documento trovato") {
+			t.Errorf("un backend muto non è un documento inesistente, ho avuto: %v", err)
+		}
+		if !strings.Contains(err.Error(), "backend /bd/") {
+			t.Errorf("l'errore deve nominare il backend, ho avuto: %v", err)
+		}
+		if !errors.Is(err, bdErr) {
+			t.Errorf("la causa originale deve restare leggibile, ho avuto: %v", err)
+		}
+	})
+
+	t.Run("429 tiene il suo codice di uscita", func(t *testing.T) {
+		err := getMissingErr("resoconti", 18, 268, &icaro.HTTPRateLimitError{URL: "https://dati.ars.sicilia.it/bd/resoconti"})
+		var ce *cliError
+		if !errors.As(err, &ce) {
+			t.Fatalf("il 429 deve restare un cliError con codice dedicato, ho avuto: %v", err)
+		}
+		if ce.code != 7 {
+			t.Errorf("codice di uscita = %d, atteso 7 (rate limit)", ce.code)
+		}
+	})
 }

@@ -610,6 +610,26 @@ func bdSchedaFallback(ctx context.Context, c *icaro.Client, arc icaro.Archive, p
 	return out, nil
 }
 
+// getMissingErr traduce in errore l'esito di un `get` che non ha prodotto il
+// documento. Sono due fatti diversi e finivano nella stessa frase: «il record
+// non c'è» e «il backend non ha risposto». Il secondo travestito da primo è la
+// bugia peggiore che questa CLI possa dire — chi legge, giornalista o agente,
+// conclude che la seduta non è mai esistita, mentre il portale semplicemente
+// tronca le risposte a intermittenza e il tentativo dopo la restituisce.
+// bdErr nil significa che il backend ha risposto e non aveva il record.
+func getMissingErr(slug string, legisl, numero int, bdErr error) error {
+	if bdErr == nil {
+		return fmt.Errorf("nessun documento trovato per legisl=%d numero=%d in %s", legisl, numero, slug)
+	}
+	// Il 429 ha già il suo codice di uscita e la sua ricetta (attendere): non va
+	// confuso con un backend che cade, che invece si ritenta subito.
+	if rlErr := new(icaro.HTTPRateLimitError); errors.As(bdErr, &rlErr) {
+		return rateLimitErr(fmt.Errorf("backend /bd/ (%s): %w", slug, bdErr))
+	}
+	return fmt.Errorf("il backend /bd/ non ha risposto per legisl=%d numero=%d in %s: %w; "+
+		"non vuol dire che il documento non esista — riprova", legisl, numero, slug, bdErr)
+}
+
 // rejectPositionalArgs rifiuta gli argomenti posizionali sui comandi di ricerca,
 // che prendono ogni criterio da un flag. Senza, cobra li accetta e li scarta in
 // silenzio: `commissioni sommari cerca --commissione X` restituisce lo stesso
@@ -695,7 +715,8 @@ func runGetExtra(cmd *cobra.Command, flags *rootFlags, archiveSlug string, legis
 		// scheda con l'URL del PDF: è il testo integrale, che Icaro non dà
 		// nemmeno quando il record ce l'ha.
 		if icaro.IsBDArchive(arc.Slug) {
-			if out, err := bdSchedaFallback(ctx, c, *arc, params, legisl, numero); err == nil && out != nil {
+			out, bdErr := bdSchedaFallback(ctx, c, *arc, params, legisl, numero)
+			if bdErr == nil && out != nil {
 				// Anche su stderr, non solo nel campo `nota`: la ricetta
 				// documentata è `resoconti get ... --select pdf_url`, e --select
 				// il campo lo filtra via. L'avviso servirebbe a niente proprio
@@ -705,8 +726,9 @@ func runGetExtra(cmd *cobra.Command, flags *rootFlags, archiveSlug string, legis
 				}
 				return printJSONFiltered(cmd.OutOrStdout(), out, flags)
 			}
+			return getMissingErr(arc.Slug, legisl, numero, bdErr)
 		}
-		return fmt.Errorf("nessun documento trovato per legisl=%d numero=%d in %s", legisl, numero, arc.Slug)
+		return getMissingErr(arc.Slug, legisl, numero, nil)
 	}
 	doc, err := c.GetDoc(ctx, *arc, recs[0].DocID)
 	if err != nil {
