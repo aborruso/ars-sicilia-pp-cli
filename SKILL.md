@@ -149,6 +149,12 @@ These capabilities aren't available in any other tool for this API.
 - `ars-sicilia-pp-cli commissioni convocazioni` — Convocazioni delle Commissioni.
 - `ars-sicilia-pp-cli commissioni sommari` — Sommari dei lavori di commissione.
 
+**Restringi la ricerca, su questo archivio non è un vezzo.** Il backend `/bd/` consegna intere le risposte piccole e tronca a metà quelle grandi: misurato, `--numero 270` è arrivato 10 volte su 10, la stessa ricerca senza filtri 2 volte su 8. Se sai il numero della seduta usa `--numero`; altrimenti `--anno`, poi `--commissione`. Quando una ricerca fallisce per troncatura, la CLI suggerisce quale filtro manca.
+
+```bash
+ars-sicilia-pp-cli commissioni sommari --legisl 18 --numero 270 --agent
+```
+
 `--commissione` accetta l'ordinale (`PRIMA`..`SESTA`), un frammento della denominazione (`Bilancio`) o, in alternativa, `--codcom 1`-`6`. Un termine che non corrisponde a nessuna commissione **esce con errore** e propone i nomi vicini: non restituisce una lista vuota, che si leggerebbe come "questa commissione non ha lavori".
 
 **ddl** — Disegni di Legge (archivio 221): proposte di legge presentate all'ARS.

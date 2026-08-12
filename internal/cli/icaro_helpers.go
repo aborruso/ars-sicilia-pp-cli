@@ -111,6 +111,9 @@ func runCerca(cmd *cobra.Command, flags *rootFlags, archiveSlug string, p cercaP
 		if invalido := new(icaro.InvalidParamError); errors.As(err, &invalido) {
 			return usageErr(err)
 		}
+		if h := restringiHint(arc.Slug, searchParams); h != "" {
+			fmt.Fprintln(os.Stderr, "hint: "+h)
+		}
 		return fmt.Errorf("ricerca %s: %w", arc.Slug, err)
 	}
 	if p.AggregaLeggi {
@@ -608,6 +611,41 @@ func bdSchedaFallback(ctx context.Context, c *icaro.Client, arc icaro.Archive, p
 	out["pdf_url"] = pdf
 	out["nota"] = nota + " Scaricalo da `pdf_url`."
 	return out, nil
+}
+
+// restringiHint suggerisce di stringere la ricerca quando il backend /bd/ non
+// consegna la risposta. Il portale tronca a metà le pagine grandi e consegna
+// intere quelle piccole — misurato il 2026-08-12 su `sommari`: la ricerca di una
+// singola seduta (24 KB) è arrivata 8 volte su 8, quella senza filtri (44 KB)
+// zero volte su 8. Quindi «riprova» da solo è un consiglio scadente: quello che
+// cambia davvero l'esito è chiedere meno righe. Il suggerimento esce solo se
+// c'è ancora un filtro da mettere: dirlo a chi ha già ristretto tutto sarebbe
+// dare la colpa all'utente di un guasto che non è suo.
+func restringiHint(slug string, params map[string]string) string {
+	if !icaro.IsBDArchive(slug) {
+		return ""
+	}
+	var mancanti []string
+	for _, f := range bdFiltriStretti[slug] {
+		if strings.TrimSpace(params[f.chiave]) == "" && strings.TrimSpace(params[f.chiaveAlt]) == "" {
+			mancanti = append(mancanti, f.flag)
+		}
+	}
+	if len(mancanti) == 0 {
+		return ""
+	}
+	return "il portale tronca le risposte grandi e consegna intere quelle piccole: una ricerca più stretta ha molte più probabilità di riuscire. Aggiungi " +
+		strings.Join(mancanti, " o ") + " e riprova."
+}
+
+// bdFiltriStretti elenca, per archivio /bd/, i filtri che riducono davvero il
+// numero di righe, dal più selettivo al meno. Sono i campi del form del portale:
+// convocazioni non ha un numero di seduta (il suo form non lo espone), quindi
+// per quell'archivio si può solo suggerire l'anno e la commissione.
+var bdFiltriStretti = map[string][]struct{ chiave, chiaveAlt, flag string }{
+	"sommari":      {{"numero", "", "--numero"}, {"anno", "data", "--anno"}, {"commissione", "codcom", "--commissione"}},
+	"resoconti":    {{"numero", "", "--numero"}, {"anno", "data", "--anno"}},
+	"convocazioni": {{"anno", "data", "--anno"}, {"commissione", "codcom", "--commissione"}},
 }
 
 // getMissingErr traduce in errore l'esito di un `get` che non ha prodotto il

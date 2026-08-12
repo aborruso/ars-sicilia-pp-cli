@@ -366,7 +366,7 @@ Catalogo Bibliografico (archivio 205) e Opere Multimediali (205multimedia).
 Lavori delle Commissioni: convocazioni (229) e sommari (230).
 
 - **`ars-sicilia-pp-cli commissioni convocazioni`** - Convocazioni delle Commissioni.
-- **`ars-sicilia-pp-cli commissioni sommari`** - Sommari dei lavori di commissione.
+- **`ars-sicilia-pp-cli commissioni sommari`** - Sommari dei lavori di commissione. Il backend `/bd/` tronca le risposte grandi e consegna intere quelle piccole: conviene restringere: `--numero` (numero della seduta di commissione, il filtro più selettivo), poi `--anno`, poi `--commissione`. Misurato: `--numero 270` riesce 10 volte su 10, la stessa ricerca senza filtri 2 volte su 8. Se una ricerca fallisce per troncatura, la CLI dice quale filtro aggiungere.
 
 ### ddl
 

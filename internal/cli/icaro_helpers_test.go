@@ -523,3 +523,51 @@ func TestGetMissingErr(t *testing.T) {
 		}
 	})
 }
+
+// «Riprova» non è un consiglio utile su un portale che tronca le risposte
+// grandi: quello che cambia l'esito è chiedere meno righe. Misurato su sommari
+// il 2026-08-12: la ricerca di una singola seduta è arrivata 8 volte su 8,
+// quella senza filtri zero su 8.
+func TestRestringiHint(t *testing.T) {
+	t.Run("suggerisce i filtri che mancano", func(t *testing.T) {
+		h := restringiHint("sommari", map[string]string{"legisl": "18"})
+		for _, atteso := range []string{"--numero", "--anno", "--commissione"} {
+			if !strings.Contains(h, atteso) {
+				t.Errorf("hint = %q, ci si aspettava %s", h, atteso)
+			}
+		}
+	})
+
+	t.Run("non ripete i filtri già messi", func(t *testing.T) {
+		h := restringiHint("sommari", map[string]string{"legisl": "18", "anno": "2025", "codcom": "1"})
+		if strings.Contains(h, "--anno") || strings.Contains(h, "--commissione") {
+			t.Errorf("hint = %q: non deve chiedere filtri già presenti (codcom vale per commissione)", h)
+		}
+		if !strings.Contains(h, "--numero") {
+			t.Errorf("hint = %q: --numero manca ancora, va suggerito", h)
+		}
+	})
+
+	t.Run("tace se non c'è più niente da stringere", func(t *testing.T) {
+		h := restringiHint("sommari", map[string]string{"legisl": "18", "numero": "270", "data": "2026-07-08", "commissione": "Affari"})
+		if h != "" {
+			t.Errorf("hint = %q, atteso vuoto: dare la colpa a chi ha già ristretto tutto è scorretto", h)
+		}
+	})
+
+	t.Run("convocazioni non ha il numero di seduta", func(t *testing.T) {
+		// Verificato sul form del portale: /bd/convocazioni espone legislatura,
+		// anno, commissioni, invitati e testo. Suggerire --numero manderebbe
+		// l'utente contro un flag che non esiste.
+		h := restringiHint("convocazioni", map[string]string{"legisl": "18"})
+		if strings.Contains(h, "--numero") {
+			t.Errorf("hint = %q: convocazioni non ha un filtro per numero di seduta", h)
+		}
+	})
+
+	t.Run("archivi Icaro non c'entrano", func(t *testing.T) {
+		if h := restringiHint("ddl", map[string]string{}); h != "" {
+			t.Errorf("hint = %q: la troncatura è un difetto del backend /bd/", h)
+		}
+	})
+}
