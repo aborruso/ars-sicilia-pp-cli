@@ -210,6 +210,62 @@ func (c *Client) Search(ctx context.Context, arc Archive, opts SearchOptions) ([
 	return all, nil
 }
 
+// Count ritorna quanti documenti soddisfano la ricerca, senza scaricarli tutti.
+//
+// Serve dove il numero È la risposta (le classifiche di `analytics`) e le righe
+// non interessano: contare scaricandole costa una pagina ogni dieci record —
+// misurato, le 302 cofirme di un deputato sono 31 richieste e 39 secondi, che
+// moltiplicati per i 66 firmatari di una legislatura non stanno in piedi.
+//
+// Costa UNA richiesta, ed è quella che si pagava comunque: il totale è scritto
+// nella pagina che apre la sessione («Lista Documenti (302)»), il cui corpo
+// veniva scaricato e buttato via. Nessuna richiesta in più del necessario.
+//
+// Se quel numero non c'è si ripiega sulle pagine: prima pagina per la dimensione
+// e il numero di pagine, ultima pagina per il resto — due richieste, e comunque
+// un conteggio esatto. `pagine × 10` sarebbe stato più semplice e avrebbe detto
+// 310 dove i documenti sono 302: un numero finto dentro una classifica è peggio
+// del dato mancante che questo metodo esiste per dare.
+//
+// Non vale sugli archivi /bd/: quel backend ha una paginazione propria e non
+// passa da qui. Chiederglielo è un errore del chiamante, non un risultato vuoto.
+func (c *Client) Count(ctx context.Context, arc Archive, opts SearchOptions) (int, error) {
+	if c == nil {
+		return 0, fmt.Errorf("nil icaroclient.Client")
+	}
+	if IsBDArchive(arc.Slug) {
+		return 0, fmt.Errorf("Count non è disponibile sull'archivio %s: è servito dal backend /bd/", arc.Slug)
+	}
+	expr := BuildQuery(arc, opts.Params, opts.ISISRaw)
+	body, err := c.bootstrapSessionBody(ctx, arc.ID, expr)
+	if err != nil {
+		return 0, err
+	}
+	if n, ok := ParseResultCount(body); ok {
+		return n, nil
+	}
+	prima, totalPages, err := c.fetchPage(ctx, arc, 1)
+	if err != nil {
+		return 0, err
+	}
+	if len(prima) == 0 {
+		return 0, nil
+	}
+	if totalPages <= 1 {
+		return len(prima), nil
+	}
+	ultima, _, err := c.fetchPage(ctx, arc, totalPages)
+	if err != nil {
+		return 0, err
+	}
+	if len(ultima) == 0 {
+		// L'ultima pagina esiste e non ha righe: il conto non si chiude, e
+		// dedurlo dalle pagine sarebbe inventarlo.
+		return 0, fmt.Errorf("conteggio %s non chiuso: la pagina %d, dichiarata esistente, non ha restituito righe", arc.Slug, totalPages)
+	}
+	return (totalPages-1)*len(prima) + len(ultima), nil
+}
+
 // GetDoc fetches and parses the document body for a previously-searched item.
 // The session established by Search MUST still be valid when GetDoc runs;
 // callers that just want one record should call Search with a query that
@@ -245,16 +301,24 @@ func PermalinkURL(baseURL, archiveID string, docNo int) string {
 // bootstrapSession establishes a fresh server-side query state. icaQueryId is
 // always 1 after this call.
 func (c *Client) bootstrapSession(ctx context.Context, archiveID, queryExpr string) error {
+	_, err := c.bootstrapSessionBody(ctx, archiveID, queryExpr)
+	return err
+}
+
+// bootstrapSessionBody apre la sessione e RITORNA il corpo della pagina. Quel
+// corpo veniva scartato, e dentro c'è il totale dei documenti trovati — il dato
+// per cui altrimenti si pagano richieste in più (vedi Count).
+func (c *Client) bootstrapSessionBody(ctx context.Context, archiveID, queryExpr string) (string, error) {
 	q := url.Values{}
 	q.Set("icaDB", archiveID)
 	q.Set("icaQuery", queryExpr)
 	q.Set("_", strconv.FormatInt(time.Now().UnixMilli(), 10))
 	bootURL := c.BaseURL + "/icaro/default.jsp?" + q.Encode()
-	_, err := c.get(ctx, bootURL)
+	body, err := c.get(ctx, bootURL)
 	if err != nil {
-		return fmt.Errorf("bootstrap session (archive %s): %w", archiveID, err)
+		return "", fmt.Errorf("bootstrap session (archive %s): %w", archiveID, err)
 	}
-	return nil
+	return body, nil
 }
 
 // fetchPage requests one shortList page and parses its rows; also extracts
