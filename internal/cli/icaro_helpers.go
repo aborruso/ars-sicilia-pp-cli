@@ -316,9 +316,9 @@ func titoloMatcha(titolo string, termini []string) bool {
 // mandare a cercare più in basso un atto che è già sotto gli occhi.
 //
 // Il rimedio suggerito dipende dall'archivio: `--frase` esiste solo sul flusso
-// Icaro, e sui tre serviti da /bd/ (resoconti, sommari, convocazioni) viene
-// rifiutato con un errore. Consigliarlo lì manderebbe in un vicolo cieco chi
-// segue l'avviso alla lettera, che è esattamente chi l'avviso deve aiutare.
+// Icaro, e sui tre serviti da /bd/ (resoconti, sommari, convocazioni) non è
+// nemmeno un flag. Consigliarlo lì manderebbe in un vicolo cieco chi segue
+// l'avviso alla lettera, che è esattamente chi l'avviso deve aiutare.
 func pertinenzaHint(recs []icaro.Record, termini []string, slug string) string {
 	if len(termini) == 0 || len(recs) == 0 {
 		return ""

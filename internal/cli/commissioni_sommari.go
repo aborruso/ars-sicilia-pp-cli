@@ -4,6 +4,11 @@ package cli
 import "github.com/spf13/cobra"
 
 func newCommissioniSommariCmd(flags *rootFlags) *cobra.Command {
+	// Non sono registrati --presidente (il form /bd/ non ha quel campo) né i
+	// flag ISIS (--frase, --isis-query, --escludi): l'archivio sta su /bd/ in
+	// modo incondizionato, quindi erano criteri che potevano solo fallire, e
+	// intanto comparivano in --help e nella superficie MCP. --argomento resta
+	// perché è aliasato sul full-text, che il backend ha davvero.
 	var (
 		flagLegisl   int
 		flagAnno     int
@@ -11,11 +16,8 @@ func newCommissioniSommariCmd(flags *rootFlags) *cobra.Command {
 		flagCodcom   string
 		flagCommis   string
 		flagData     string
-		flagPresid   string
 		flagArgom    string
 		flagTesto    string
-		flagFrase    string
-		flagISIS     string
 		flagLimit    int
 		flagMaxPages int
 	)
@@ -45,21 +47,15 @@ func newCommissioniSommariCmd(flags *rootFlags) *cobra.Command {
 			if flagData != "" {
 				params["data"] = flagData
 			}
-			if flagPresid != "" {
-				params["presidente"] = flagPresid
-			}
 			if flagArgom != "" {
 				params["testo"] = flagArgom
 			}
 			if flagTesto != "" {
 				params["testo"] = flagTesto
 			}
-			if flagFrase != "" {
-				params["frase"] = flagFrase
-			}
 			return runCerca(cmd, flags, "sommari", cercaParams{
-				Params: params, ISISRaw: flagISIS,
-				Limit: flagLimit, MaxPages: flagMaxPages,
+				Params: params,
+				Limit:  flagLimit, MaxPages: flagMaxPages,
 			})
 		},
 	}
@@ -74,13 +70,9 @@ func newCommissioniSommariCmd(flags *rootFlags) *cobra.Command {
 	cmd.Flags().StringVar(&flagCodcom, "codcom", "", "Codice commissione 1-6 (PRIMA..SESTA); in alternativa usa --commissione.")
 	cmd.Flags().StringVar(&flagCommis, "commissione", "", "Nome commissione.")
 	cmd.Flags().StringVar(&flagData, "data", "", "Data seduta (YYYY-MM-DD; range con YYYY-MM-DD:YYYY-MM-DD).")
-	cmd.Flags().StringVar(&flagPresid, "presidente", "", "Nome del presidente di seduta.")
-	cmd.Flags().StringVar(&flagArgom, "argomento", "", "Argomento (free-text).")
-	cmd.Flags().StringVar(&flagTesto, "testo", "", "Ricerca testuale.")
-	cmd.Flags().StringVar(&flagFrase, "frase", "", "Cerca le parole come locuzione, adiacenti e nell'ordine dato (ISIS adj). Piu' preciso di --testo, che combina le parole in AND sull'intero documento: --testo \"aree idonee\" aggancia anche chi ha le due parole in articoli diversi.")
-	cmd.Flags().StringVar(&flagISIS, "isis-query", "", "Espressione ISIS grezza (escape hatch).")
+	cmd.Flags().StringVar(&flagArgom, "argomento", "", "Argomento (free-text; stesso campo di --testo).")
+	cmd.Flags().StringVar(&flagTesto, "testo", "", "Ricerca testuale sul contenuto della seduta (campo full-text del backend /bd/).")
 	cmd.Flags().IntVar(&flagLimit, "limit", 10, "Max risultati da scaricare.")
 	cmd.Flags().IntVar(&flagMaxPages, "max-pages", 0, "Pagine massime (0 = auto).")
-	cmd.Flags().String("escludi", "", "Escludi i documenti che contengono questo termine (ISIS NOT).")
 	return cmd
 }
