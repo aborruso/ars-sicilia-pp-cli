@@ -2,6 +2,7 @@ package cli
 
 import (
 	"testing"
+	"time"
 
 	icaro "ars-sicilia-pp-cli/internal/icaroclient"
 )
@@ -109,5 +110,65 @@ func TestCoverageArchivi_SlugIgnotoEUnErrore(t *testing.T) {
 	tutti, err := coverageArchivi(nil)
 	if err != nil || len(tutti) != len(icaro.All) {
 		t.Fatalf("senza --resources si misurano tutti gli archivi: %d", len(tutti))
+	}
+}
+
+// Il ritardo si conta in giorni di calendario. Contarlo come ore/24 mescolava
+// due fusi — `time.Parse` dà mezzanotte UTC, `oggi` è l'ora locale — e in agosto
+// (UTC+2) una seduta annunciata per domani faceva −15h → int(−0,625) → 0: la
+// nota sulle date future non usciva mai sotto le 24 ore di anticipo, e
+// `convocazioni`, che quelle date le annuncia per mestiere, si leggeva come un
+// archivio fermo a oggi.
+func TestDatare_GiorniDiCalendarioNonOreDiviso24(t *testing.T) {
+	// Ora locale tarda: è il momento in cui lo scarto fra i fusi è massimo.
+	oggi := time.Date(2026, 8, 14, 23, 30, 0, 0, time.FixedZone("CEST", 2*60*60))
+
+	casi := []struct {
+		nome, max string
+		giorni    int
+		nota      bool
+	}{
+		{"documento di oggi", "2026-08-14", 0, false},
+		{"documento di ieri", "2026-08-13", 1, false},
+		{"seduta di domani", "2026-08-15", -1, true},
+		{"seduta fra tre settimane", "2026-09-02", -19, true},
+		{"archivio indietro di un mese", "2026-07-14", 31, false},
+	}
+	for _, c := range casi {
+		t.Run(c.nome, func(t *testing.T) {
+			var e coverageEntry
+			datare(&e, c.max, oggi)
+			if e.RitardoGiorni == nil {
+				t.Fatalf("ritardo non misurato per %q", c.max)
+			}
+			if *e.RitardoGiorni != c.giorni {
+				t.Errorf("ritardo = %d, atteso %d", *e.RitardoGiorni, c.giorni)
+			}
+			if hasNota := e.Nota != ""; hasNota != c.nota {
+				t.Errorf("nota = %q, attesa presente=%v: una data futura va spiegata, una passata no", e.Nota, c.nota)
+			}
+		})
+	}
+}
+
+// Zero giorni di ritardo e "non l'abbiamo misurato" sono due risposte diverse:
+// con un int e omitempty finivano tutte e due fuori dal JSON.
+func TestDatare_NonMisuratoNonEZero(t *testing.T) {
+	oggi := time.Date(2026, 8, 14, 11, 0, 0, 0, time.UTC)
+
+	var fresco coverageEntry
+	datare(&fresco, "2026-08-14", oggi)
+	if fresco.RitardoGiorni == nil || *fresco.RitardoGiorni != 0 {
+		t.Fatalf("ritardo = %v, atteso 0 valorizzato: un archivio aggiornato a oggi non deve sparire", fresco.RitardoGiorni)
+	}
+
+	// Data che il portale scrive in una forma che non sappiamo leggere.
+	var illeggibile coverageEntry
+	datare(&illeggibile, "17 luglio 2", oggi)
+	if illeggibile.RitardoGiorni != nil {
+		t.Errorf("ritardo = %d su una data non interpretabile: doveva restare non misurato", *illeggibile.RitardoGiorni)
+	}
+	if illeggibile.UltimoRecord != "17 luglio 2" {
+		t.Errorf("ultimo record = %q: quello che la fonte ha scritto va riportato comunque", illeggibile.UltimoRecord)
 	}
 }

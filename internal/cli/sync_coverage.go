@@ -75,7 +75,12 @@ type coverageEntry struct {
 	// RitardoGiorni è quanti giorni separano quel documento da oggi. È la misura
 	// che risponde alla domanda: una notizia più recente di così non può ancora
 	// essere nell'archivio.
-	RitardoGiorni int `json:"ritardo_fonte_giorni,omitempty"`
+	//
+	// È un puntatore perché zero e "non misurato" sono cose diverse: con un int
+	// e omitempty un archivio perfettamente aggiornato spariva dal JSON insieme a
+	// quelli che non avevamo saputo misurare, e senza omitempty un archivio in
+	// errore avrebbe dichiarato "0 giorni di ritardo".
+	RitardoGiorni *int `json:"ritardo_fonte_giorni,omitempty"`
 	// AnnoLetto è la finestra effettivamente interrogata.
 	AnnoLetto int `json:"anno_letto,omitempty"`
 	// Righe è quante righe sono state lette per arrivare alla risposta.
@@ -114,8 +119,14 @@ func runSyncCoverage(cmd *cobra.Command, flags *rootFlags, dbPath string, resour
 		e.UltimaSyncLocale = syncLocale[arc.Slug]
 		entries = append(entries, e)
 	}
+	// In testa gli archivi più indietro, in coda quelli non misurati: un archivio
+	// che non abbiamo saputo leggere non è il più aggiornato di tutti.
 	sort.SliceStable(entries, func(i, j int) bool {
-		return entries[i].RitardoGiorni > entries[j].RitardoGiorni
+		a, b := entries[i].RitardoGiorni, entries[j].RitardoGiorni
+		if a == nil || b == nil {
+			return a != nil && b == nil
+		}
+		return *a > *b
 	})
 	return emitCoverage(cmd, flags, entries)
 }
@@ -169,6 +180,15 @@ func misuraCopertura(ctx context.Context, s *sonda, arc icaro.Archive, oggi time
 			return e
 		}
 		if max == "" {
+			if righe > 0 {
+				// Righe lette ma nessuna data leggibile: non è un anno vuoto, è un
+				// anno che non sappiamo datare. Proseguire fino in fondo al ciclo
+				// farebbe dire «nessun documento negli ultimi 3 anni» a un archivio
+				// che i documenti ce li ha — l'esatta affermazione che questo
+				// comando esiste per non fare.
+				e.Errore = "le date di questo archivio non sono in una forma interpretabile: la copertura non è misurabile"
+				return e
+			}
 			continue // anno senza documenti: si guarda quello prima
 		}
 		datare(&e, max, oggi)
@@ -214,8 +234,15 @@ func datare(e *coverageEntry, max string, oggi time.Time) {
 	if err != nil {
 		return
 	}
-	e.RitardoGiorni = int(oggi.Sub(t).Hours() / 24)
-	if e.RitardoGiorni < 0 {
+	// Giorni di calendario, non ore diviso 24: `t` è mezzanotte UTC mentre `oggi`
+	// è l'ora locale, e la differenza fra i due fusi bastava a far sparire il
+	// segno. Una seduta annunciata per domani dava −15h → int(−0,625) → 0, cioè
+	// «archivio aggiornato a oggi», e la nota sulle date future non usciva mai
+	// sotto le 24 ore di anticipo.
+	oggiData := time.Date(oggi.Year(), oggi.Month(), oggi.Day(), 0, 0, 0, 0, time.UTC)
+	giorni := int(oggiData.Sub(t).Hours() / 24)
+	e.RitardoGiorni = &giorni
+	if giorni < 0 {
 		// Non è un errore di misura: `convocazioni` annuncia sedute future, e il
 		// suo record più recente è normalmente in avanti nel tempo. Senza la nota
 		// un ritardo negativo si legge come un bug.
@@ -462,8 +489,8 @@ func emitCoverage(cmd *cobra.Command, flags *rootFlags, entries []coverageEntry)
 			nota = e.Nota
 		}
 		ritardo := "—"
-		if e.UltimoRecord != "" {
-			ritardo = fmt.Sprintf("%dg", e.RitardoGiorni)
+		if e.RitardoGiorni != nil {
+			ritardo = fmt.Sprintf("%dg", *e.RitardoGiorni)
 		}
 		fmt.Fprintf(out, "%-15s %-14s %-9s %-7d %s\n",
 			e.Archivio, valueOr(e.UltimoRecord, "—"), ritardo, e.Righe, nota)
