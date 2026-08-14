@@ -28,6 +28,7 @@ bin/
 #
 #   docs/news-agent/                     (report delle run di gap analysis)
 #   docs/interno/                        (note interne)
+#   docs/anagrafiche-www-ars.md          (ricognizione su www.ars.sicilia.it, lavoro futuro)
 #   docs/bd-migration/RESUME.md          (appunti di lavoro sulla migrazione /bd/)
 #   docs/bd-migration/bd_client.py       (prototipo Python)
 #   docs/bd-migration/bdproto.go.txt     (prototipo Go)
