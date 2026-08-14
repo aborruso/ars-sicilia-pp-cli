@@ -31,7 +31,8 @@ func TestWhichRispondeAlleDomandeOrdinarie(t *testing.T) {
 	casi := []struct{ query, want string }{
 		{"chi ha parlato di rifiuti in aula", "resoconti cerca"},
 		{"chi parla di piu in aula", "analytics --type resoconti --group-by oratore"},
-		{"novita degli ultimi sette giorni", "ddl drift"},
+		{"novita degli ultimi sette giorni", "novita --since 7d"},
+		{"atti nuovi di questa settimana", "novita --since 7d"},
 		{"cerca una interrogazione per numero", "interrogazioni cerca"},
 		{"cosa si discute in commissione la prossima settimana", "commissioni convocazioni"},
 		{"a che punto e' il disegno di legge sulla sanita", "legge cronologia"},
