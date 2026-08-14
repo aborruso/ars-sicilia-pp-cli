@@ -279,7 +279,36 @@ ars-sicilia-pp-cli ddl get 18 6030 --agent --select docno,permalink
 
 Gli `url` dei tre archivi serviti dal backend `/bd/` sono invece già citabili (`bd/resoconti/scheda/18/269` risponde 200 senza sessione), e lì `doc_id` non compare affatto.
 
-Il campo `nota` non va messo in `--select`: c'è solo quando serve, e chiederlo dove non c'è fa comparire l'avviso «nota non esiste in questi record». Lo stesso testo arriva comunque su stderr.
+Il campo `nota` non va **chiesto** in `--select`: c'è solo quando serve, e chiederlo dove non c'è fa comparire l'avviso «nota non esiste in questi record». Non serve chiederlo: i campi che qualificano la risposta — `troncato`, `conteggio`, `nota`, `hint`, `meta` — **sopravvivono a `--select`** in radice, perché dicono se i dati sono tutti e non sono dati fra cui scegliere. Dentro le righe di un array restano invece campi come gli altri, e `--select` li filtra.
+
+### Le date: quattro grafie in arrivo, `data_iso` per lavorarci
+
+Il portale scrive le date in quattro forme diverse, e due convivono nello stesso payload di `ddl iter`:
+
+- `28.07.26` — archivi Icaro: ddl, interrogazioni, interpellanze, mozioni, odg, risoluzioni
+- `5.01.2026` — archivio `leggi`
+- `05/08/2026` — backend `/bd/`: resoconti, sommari, convocazioni
+- `17 giu 2026` — blocco di stato dentro il documento di un DDL, cioè gli eventi di `ddl iter` e `legge cronologia`
+
+Nessuna è ordinabile come stringa e nessuna è quella che i filtri vogliono in ingresso. Accanto a ogni data leggibile viaggia perciò **`data_iso`** (`YYYY-MM-DD`), nel JSON e come colonna nel CSV: è quello da usare per ordinare, confrontare, importare in `duckdb` o rimettere dentro un `--data`. `--csv` rende una tabella anche sui comandi aggregati, che avvolgono le righe in un oggetto: su `commissione dossier` le quattro sezioni escono concatenate, con una colonna `tipo` che dice da quale sezione viene ogni riga. Quando manca vuol dire che quel valore non è una data leggibile: il range echeggiato in radice da `deputato profilo` (`2026-06-01:2026-08-14`), che è un criterio e non una data, oppure una data che la fonte ha scritto monca. Sull'archivio `pareri` succede **riga per riga**, non per tutto l'archivio: nella stessa risposta convivono `30 gen 2026` (che dà `data_iso`) e `17 luglio 2` o `05 febbraio` (che non lo danno, perché l'anno non c'è). Quindi su `pareri` l'assenza di `data_iso` va letta come «questa riga non è databile», e le righe restano ordinabili solo in parte.
+
+```bash
+ars-sicilia-pp-cli deputato profilo "Chinnici Valentina" --legisl 18 --agent --select tipo,data_iso,titolo
+```
+
+**In ingresso i flag temporali non sono gli stessi su tutti gli archivi**, e nessun archivio li ha entrambi:
+
+- **`--data`** (giorno singolo o range `YYYY-MM-DD:YYYY-MM-DD`): `interrogazioni`, `interpellanze`, `mozioni`, `odg`, `risoluzioni`, `resoconti`, `commissioni sommari`, `commissioni convocazioni`, e `deputato profilo` (che lo applica a tutti i sotto-archivi).
+- **`--anno`**: `ddl`, `leggi`, `resoconti`, `commissioni sommari`, `commissioni convocazioni`.
+- **Nessuno dei due**: `pareri` e `biblioteca`.
+
+Su `ddl` e `leggi`, quindi, un intervallo più stretto dell'anno non ha una flag. La macchina del range però c'è lato server — `--anno` non fa altro che espandersi in un range su `DATPRE` — e la si raggiunge da `--isis-query`, con le date in `AAMMGG`:
+
+```bash
+ars-sicilia-pp-cli ddl cerca --legisl 18 --isis-query "(18.LEGISL E 260701/260814.DATPRE)" --agent
+```
+
+Senza questo, «quali ddl sono stati presentati questa settimana» si può solo chiedere per l'anno intero e filtrare a valle su `data_iso`.
 
 ### `--testo` cerca le parole, `--frase` cerca la locuzione
 

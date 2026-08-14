@@ -963,9 +963,16 @@ func compactObjectFields(obj map[string]any) json.RawMessage {
 func printCSV(w io.Writer, data json.RawMessage) error {
 	var items []map[string]any
 	if err := json.Unmarshal(data, &items); err != nil || len(items) == 0 {
-		// Single object or empty - just print as JSON
-		fmt.Fprintln(w, string(data))
-		return nil
+		// Payload che avvolge la lista in un oggetto: i comandi aggregati
+		// finivano tutti qui e uscivano in JSON senza dire che il formato
+		// chiesto non era arrivato.
+		if righe := righeDaOggetto(data); len(righe) > 0 {
+			items = righe
+		} else {
+			fmt.Fprintln(w, string(data))
+			fmt.Fprintln(os.Stderr, "hint: --csv: questa risposta non ha una lista di righe da mettere in tabella, l'output è JSON.")
+			return nil
+		}
 	}
 	// Collect all keys for header
 	keySet := map[string]bool{}
