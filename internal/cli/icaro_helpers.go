@@ -1086,7 +1086,14 @@ func writeRecordsCSV(out io.Writer, arc icaro.Archive, recs []icaro.Record, firm
 	}
 	hdr := []string{"doc_id", "title", "excerpt", "url"}
 	for _, c := range cols {
-		hdr = append(hdr, strings.ToLower(strings.TrimSuffix(c, ".")))
+		nome := strings.ToLower(strings.TrimSuffix(c, "."))
+		hdr = append(hdr, nome)
+		// Il CSV è la forma con cui questi dati finiscono in duckdb o in un
+		// foglio, ed è lì che le quattro grafie di data della fonte costano di
+		// più: la colonna normalizzata viaggia accanto all'originale.
+		if nome == "data" {
+			hdr = append(hdr, "data_iso")
+		}
 	}
 	if firmatari != nil {
 		hdr = append(hdr, "firmatari")
@@ -1110,6 +1117,9 @@ func writeRecordsCSV(out io.Writer, arc icaro.Archive, recs []icaro.Record, firm
 				continue
 			}
 			row = append(row, r.Fields[c])
+			if strings.ToLower(strings.TrimSuffix(c, ".")) == "data" {
+				row = append(row, dataISO(r.Fields[c]))
+			}
 		}
 		if firmatari != nil {
 			row = append(row, firmatariLine(firmatari[r.DocID]))

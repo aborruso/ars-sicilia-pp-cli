@@ -104,10 +104,14 @@ func whichScoreEntry(e whichEntry, query string, qTokens []string) int {
 	desc := strings.ToLower(e.Description)
 	group := strings.ToLower(e.Group)
 
-	// Exact token match on the command path (any token).
+	// Token match on the command path (any token). Il confronto passa da
+	// parolaCorrisponde come quello sulla descrizione: «lavori delle
+	// commissioni» non agganciava `commissione dossier` perché l'uguaglianza
+	// esatta separa il singolare dal plurale, ed è la forma in cui la domanda
+	// arriva quasi sempre.
 	for _, qt := range qTokens {
 		for _, ct := range cmdTokens {
-			if qt == ct {
+			if parolaCorrisponde(ct, qt) {
 				score += 3
 				break
 			}
@@ -117,20 +121,117 @@ func whichScoreEntry(e whichEntry, query string, qTokens []string) int {
 	if strings.Contains(cmd, query) {
 		score += 2
 	}
-	// Substring match on the description.
-	if strings.Contains(desc, query) {
+	// Match della query sulla descrizione, sui confini di parola.
+	if contieneParole(desc, query) {
 		score += 2
 	}
 	// Group tag match.
 	if group != "" {
 		for _, qt := range qTokens {
-			if strings.Contains(group, qt) {
+			if contienePrefissoDiParola(group, qt) {
 				score += 1
 				break
 			}
 		}
 	}
 	return score
+}
+
+// contieneParole dice se il testo contiene la query come sequenza contigua di
+// parole, ciascuna riconosciuta per prefisso.
+//
+// La contiguità è quella che c'era già: prima il confronto era
+// strings.Contains(desc, query), cioè la query intera come sottostringa. Qui
+// cambia solo che i confini sono quelli delle parole — «chi» non entra più in
+// «richiesti» — non quanto la query deve corrispondere.
+func contieneParole(testo, query string) bool {
+	qTokens := strings.Fields(query)
+	if len(qTokens) == 0 {
+		return false
+	}
+	parole := strings.FieldsFunc(testo, nonAlfanumerico)
+	for i := 0; i+len(qTokens) <= len(parole); i++ {
+		ok := true
+		for j, qt := range qTokens {
+			if !parolaCorrisponde(parole[i+j], qt) {
+				ok = false
+				break
+			}
+		}
+		if ok {
+			return true
+		}
+	}
+	return false
+}
+
+// contienePrefissoDiParola dice se una parola del testo comincia col token
+// dato.
+//
+// Prima qui c'era strings.Contains, che matchava in mezzo alle parole: la
+// query «chi» prendeva due punti da «ri*chi*esti» nella descrizione e uno da
+// «cross-ar*chi*vio» nel gruppo, e usciva un `commissione dossier` con score 3
+// — cioè presentato con la stessa confidenza dei match veri. Le domande su
+// capacità che questa CLI non ha («chi era assente alla seduta») pescavano
+// così un comando plausibile e sbagliato, mentre il meccanismo del «nessun
+// match» funzionava già bene quando il rumore non lo affogava.
+//
+// Il confronto resta per prefisso e non per parola intera perché la morfologia
+// italiana lo richiede: «disegni» deve continuare ad agganciare «disegno»,
+// «commissioni» «commissione». Un prefisso di due o tre lettere invece deve
+// corrispondere a una parola intera, altrimenti «chi», «un», «in» tornerebbero
+// ad agganciare mezzo indice.
+func contienePrefissoDiParola(testo, token string) bool {
+	if token == "" {
+		return false
+	}
+	for _, parola := range strings.FieldsFunc(testo, nonAlfanumerico) {
+		if parolaCorrisponde(parola, token) {
+			return true
+		}
+	}
+	return false
+}
+
+// parolaCorrisponde confronta una parola del testo con un token della query.
+//
+// I token sotto le quattro lettere devono corrispondere per intero: «chi»,
+// «un», «in» aggancerebbero altrimenti mezzo indice. Sopra, il confronto
+// ignora la vocale finale da entrambe le parti, perché è lì che sta quasi
+// tutta la differenza fra la forma dell'indice e quella della domanda —
+// l'indice scrive «disegno di legge» e «commissione», e le domande arrivano
+// al plurale. Senza questo, «disegni» non aggancia «disegno» e il prefisso
+// nudo non serve a niente: è più corto solo nella direzione sbagliata.
+func parolaCorrisponde(parola, token string) bool {
+	if len([]rune(token)) < 4 {
+		return parola == token
+	}
+	if strings.HasPrefix(parola, token) {
+		return true
+	}
+	return senzaVocaleFinale(parola) == senzaVocaleFinale(token)
+}
+
+func senzaVocaleFinale(s string) string {
+	r := []rune(s)
+	if len(r) < 4 {
+		return s
+	}
+	switch r[len(r)-1] {
+	case 'a', 'e', 'i', 'o', 'u':
+		return string(r[:len(r)-1])
+	}
+	return s
+}
+
+func nonAlfanumerico(r rune) bool {
+	switch {
+	case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
+		return false
+	case r >= 0x00C0 && r <= 0x024F: // lettere accentate latine
+		return false
+	}
+	return true
 }
 
 func newWhichCmd(flags *rootFlags) *cobra.Command {
