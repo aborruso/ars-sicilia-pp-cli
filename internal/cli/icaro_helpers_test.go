@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -529,8 +530,11 @@ func TestGetMissingErr(t *testing.T) {
 // il 2026-08-12: la ricerca di una singola seduta è arrivata 8 volte su 8,
 // quella senza filtri zero su 8.
 func TestRestringiHint(t *testing.T) {
+	// Il guasto generico del backend: è il caso in cui restringere serve davvero.
+	errBoom := errors.New("bd session (sommari): stream error: stream ID 1; INTERNAL_ERROR")
+
 	t.Run("suggerisce i filtri che mancano", func(t *testing.T) {
-		h := restringiHint("sommari", map[string]string{"legisl": "18"})
+		h := restringiHint(errBoom, "sommari", map[string]string{"legisl": "18"})
 		for _, atteso := range []string{"--numero", "--anno", "--commissione"} {
 			if !strings.Contains(h, atteso) {
 				t.Errorf("hint = %q, ci si aspettava %s", h, atteso)
@@ -539,7 +543,7 @@ func TestRestringiHint(t *testing.T) {
 	})
 
 	t.Run("non ripete i filtri già messi", func(t *testing.T) {
-		h := restringiHint("sommari", map[string]string{"legisl": "18", "anno": "2025", "codcom": "1"})
+		h := restringiHint(errBoom, "sommari", map[string]string{"legisl": "18", "anno": "2025", "codcom": "1"})
 		if strings.Contains(h, "--anno") || strings.Contains(h, "--commissione") {
 			t.Errorf("hint = %q: non deve chiedere filtri già presenti (codcom vale per commissione)", h)
 		}
@@ -549,7 +553,7 @@ func TestRestringiHint(t *testing.T) {
 	})
 
 	t.Run("tace se non c'è più niente da stringere", func(t *testing.T) {
-		h := restringiHint("sommari", map[string]string{"legisl": "18", "numero": "270", "data": "2026-07-08", "commissione": "Affari"})
+		h := restringiHint(errBoom, "sommari", map[string]string{"legisl": "18", "numero": "270", "data": "2026-07-08", "commissione": "Affari"})
 		if h != "" {
 			t.Errorf("hint = %q, atteso vuoto: dare la colpa a chi ha già ristretto tutto è scorretto", h)
 		}
@@ -559,15 +563,29 @@ func TestRestringiHint(t *testing.T) {
 		// Verificato sul form del portale: /bd/convocazioni espone legislatura,
 		// anno, commissioni, invitati e testo. Suggerire --numero manderebbe
 		// l'utente contro un flag che non esiste.
-		h := restringiHint("convocazioni", map[string]string{"legisl": "18"})
+		h := restringiHint(errBoom, "convocazioni", map[string]string{"legisl": "18"})
 		if strings.Contains(h, "--numero") {
 			t.Errorf("hint = %q: convocazioni non ha un filtro per numero di seduta", h)
 		}
 	})
 
 	t.Run("archivi Icaro non c'entrano", func(t *testing.T) {
-		if h := restringiHint("ddl", map[string]string{}); h != "" {
+		if h := restringiHint(errBoom, "ddl", map[string]string{}); h != "" {
 			t.Errorf("hint = %q: la troncatura è un difetto del backend /bd/", h)
+		}
+	})
+
+	// Un nome che non esiste in anagrafica non si trova restringendo: l'hint
+	// uscirebbe sopra il messaggio che spiega il vero rimedio («prova con il solo
+	// cognome») e manderebbe a mettere --numero o --anno per nulla.
+	t.Run("tace se il filtro non esiste in anagrafica", func(t *testing.T) {
+		irrisolto := &icaro.UnresolvedFilterError{Filtro: "--oratore", Valore: "Pincopallo", Legisl: "18"}
+		if h := restringiHint(irrisolto, "resoconti", map[string]string{"legisl": "18"}); h != "" {
+			t.Errorf("hint = %q: restringere non fa esistere un oratore che non c'è", h)
+		}
+		wrapped := fmt.Errorf("ricerca resoconti: %w", irrisolto)
+		if h := restringiHint(wrapped, "resoconti", map[string]string{"legisl": "18"}); h != "" {
+			t.Errorf("hint = %q: vale anche quando l'errore arriva incartato", h)
 		}
 	})
 }

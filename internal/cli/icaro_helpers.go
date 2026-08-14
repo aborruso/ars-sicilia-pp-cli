@@ -111,7 +111,7 @@ func runCerca(cmd *cobra.Command, flags *rootFlags, archiveSlug string, p cercaP
 		if invalido := new(icaro.InvalidParamError); errors.As(err, &invalido) {
 			return usageErr(err)
 		}
-		if h := restringiHint(arc.Slug, searchParams); h != "" {
+		if h := restringiHint(err, arc.Slug, searchParams); h != "" {
 			fmt.Fprintln(os.Stderr, "hint: "+h)
 		}
 		return fmt.Errorf("ricerca %s: %w", arc.Slug, err)
@@ -621,8 +621,17 @@ func bdSchedaFallback(ctx context.Context, c *icaro.Client, arc icaro.Archive, p
 // cambia davvero l'esito è chiedere meno righe. Il suggerimento esce solo se
 // c'è ancora un filtro da mettere: dirlo a chi ha già ristretto tutto sarebbe
 // dare la colpa all'utente di un guasto che non è suo.
-func restringiHint(slug string, params map[string]string) string {
+//
+// Per lo stesso motivo tace su UnresolvedFilterError: lì la ricerca non è caduta
+// per la dimensione della risposta ma perché il valore chiesto non esiste in
+// anagrafica, e restringere per numero o anno non farebbe comparire un oratore
+// che non c'è. L'hint uscirebbe sopra il messaggio d'errore vero, che è quello
+// che spiega cosa correggere.
+func restringiHint(err error, slug string, params map[string]string) string {
 	if !icaro.IsBDArchive(slug) {
+		return ""
+	}
+	if irrisolto := new(icaro.UnresolvedFilterError); errors.As(err, &irrisolto) {
 		return ""
 	}
 	var mancanti []string
