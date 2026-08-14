@@ -494,6 +494,11 @@ func emitEnvelope(w io.Writer, payload any, troncato bool, hint string, flags *r
 	if err != nil {
 		return err
 	}
+	// La busta ha un percorso di uscita suo (writeJSON, non
+	// printOutputWithFlags), quindi l'iniezione di data_iso va rifatta qui:
+	// senza, le stesse righe avevano data_iso senza --envelope e non l'avevano
+	// con --envelope.
+	raw = iniettaDataISO(raw)
 	if flags.selectFields != "" {
 		warnUnknownSelectFields(raw, flags.selectFields)
 		raw = filterFields(raw, flags.selectFields)

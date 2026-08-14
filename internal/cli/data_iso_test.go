@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"encoding/json"
 	"sort"
 	"testing"
@@ -106,5 +107,32 @@ func TestIniettaDataISONonTocca(t *testing.T) {
 	}
 	if _, c := got[1]["data_iso"]; c {
 		t.Errorf("data_iso inventato su una riga senza data: %v", got[1])
+	}
+}
+
+func TestBustaEIniezioneDannoLoStessoDataISO(t *testing.T) {
+	// La busta di --envelope esce da writeJSON, non da printOutputWithFlags:
+	// senza un'iniezione sua le stesse righe avevano data_iso senza
+	// --envelope e non l'avevano con --envelope.
+	righe := []map[string]string{{"data": "02/09/2026"}, {"data": "28.07.26"}}
+	var buf bytes.Buffer
+	if err := emitEnvelope(&buf, righe, true, "", &rootFlags{}); err != nil {
+		t.Fatal(err)
+	}
+	var busta struct {
+		Risultati []map[string]string `json:"risultati"`
+		Troncato  bool                `json:"troncato"`
+	}
+	if err := json.Unmarshal(buf.Bytes(), &busta); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"2026-09-02", "2026-07-28"}
+	for i, r := range busta.Risultati {
+		if r["data_iso"] != want[i] {
+			t.Errorf("riga %d: data_iso = %q, atteso %q", i, r["data_iso"], want[i])
+		}
+	}
+	if !busta.Troncato {
+		t.Error("la busta ha perso troncato")
 	}
 }
