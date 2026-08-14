@@ -204,6 +204,37 @@ func TestSpeakerSessionCountsTieneIRiusciti(t *testing.T) {
 	}
 }
 
+// Il 429 non è una richiesta persa fra le altre: è il portale che chiede
+// tregua. Archiviarlo fra i "non misurati" e proseguire significava sparargli
+// contro le altre novanta richieste, e perdere l'errore su cui il chiamante
+// costruisce il codice di uscita 7.
+func TestSpeakerSessionCountsSiFermaSul429(t *testing.T) {
+	const form = `<select id="$Ispeakers" name="$Ispeakers" multiple="multiple">
+<option  value="1" data-legs="18">Rossi Anna</option>
+<option  value="2" data-legs="18">Bianchi Mario</option>
+<option  value="3" data-legs="18">Verdi Luisa</option>
+</select>`
+	var post int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			fmt.Fprint(w, form)
+			return
+		}
+		atomic.AddInt32(&post, 1)
+		w.WriteHeader(http.StatusTooManyRequests)
+	}))
+	defer srv.Close()
+
+	_, _, err := clientDiProva(t, srv.URL).SpeakerSessionCounts(context.Background(), "18", "", nil)
+	var rl *HTTPRateLimitError
+	if !errors.As(err, &rl) {
+		t.Fatalf("errore = %v, atteso HTTPRateLimitError: senza, il chiamante non può dare exit 7", err)
+	}
+	if post != 1 {
+		t.Errorf("richieste dopo il 429 = %d, attesa 1: chi ha detto basta non va incalzato", post)
+	}
+}
+
 // Zero misurati non è una classifica parziale: è un comando fallito. Se uscisse
 // come lista vuota si leggerebbe «nessuno è mai intervenuto», che è falso.
 func TestSpeakerSessionCountsFallisceSeNessunoRisponde(t *testing.T) {

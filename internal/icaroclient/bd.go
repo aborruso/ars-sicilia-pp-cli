@@ -11,6 +11,7 @@ package icaroclient
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -982,6 +983,13 @@ func (c *Client) SpeakerSessionCounts(ctx context.Context, legisl, anno string, 
 		form.Set("page", "1")
 		body, err := c.post(ctx, bdURL, form)
 		if err != nil {
+			// Il 429 fa eccezione: non è una richiesta persa fra le altre, è il
+			// backend che chiede tregua. Proseguire gliene sparerebbe altre
+			// novanta e perderebbe l'errore su cui il chiamante regola il codice
+			// di uscita dedicato.
+			if rl := new(HTTPRateLimitError); errors.As(err, &rl) {
+				return out, persi, fmt.Errorf("classifica oratori: %w", err)
+			}
 			// Una richiesta persa non deve portarsi via le novanta riuscite.
 			// Con un oratore per richiesta e un backend che tronca a
 			// intermittenza, arrendersi al primo errore significava non vedere

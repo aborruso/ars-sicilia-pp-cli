@@ -7,6 +7,7 @@ package cli
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"os"
 	"sort"
@@ -186,6 +187,11 @@ func runOratoreAnalyticsLive(cmd *cobra.Command, flags *rootFlags, legisl, limit
 	}
 	counts, persi, err := c.SpeakerSessionCounts(ctx, itoa(legisl), "", progress)
 	if err != nil {
+		// Il rate limit ha un codice suo: chi ha uno script deve poter capire che
+		// si tratta di aspettare e riprovare, non di un guasto.
+		if rlErr := new(icaro.HTTPRateLimitError); errors.As(err, &rlErr) {
+			return rateLimitErr(err)
+		}
 		return err
 	}
 	// Sempre su stderr, come il caveat su --legisl qui sopra: lo stdout resta

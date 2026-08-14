@@ -24,6 +24,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"sort"
@@ -121,6 +122,13 @@ func runCofirmeAnalyticsLive(cmd *cobra.Command, flags *rootFlags, typ string, l
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
+			// Il 429 non è una richiesta persa fra le altre: è il portale che
+			// chiede tregua. Archiviarlo in `persi` e proseguire spara le decine
+			// di richieste rimaste contro un backend che ha già detto basta, e
+			// perde il codice di uscita 7 su cui si regolano gli script.
+			if rlErr := new(icaro.HTTPRateLimitError); errors.As(err, &rlErr) {
+				return rateLimitErr(fmt.Errorf("classifica cofirme: %w", err))
+			}
 			persi = append(persi, nome)
 			continue
 		}
@@ -130,6 +138,13 @@ func runCofirmeAnalyticsLive(cmd *cobra.Command, flags *rootFlags, typ string, l
 	}
 	if !flags.asJSON {
 		fmt.Fprintln(os.Stderr)
+	}
+	// Zero misurati non è una classifica vuota, è un comando fallito. Senza
+	// questo ramo un consumatore JSON leggerebbe `[]` con exit 0 come «nessun
+	// deputato ha cofirmato nulla»: la nota qui sotto va su stderr e chi legge
+	// solo stdout non la vede. Stessa regola di SpeakerSessionCounts.
+	if len(rows) == 0 && len(persi) > 0 {
+		return fmt.Errorf("classifica cofirme: nessuno dei %d deputati misurato, il portale non ha risposto", len(persi))
 	}
 	// Chi non è stato misurato va nominato, non contato zero: una classifica
 	// muta su un buco si legge come «questo deputato cofirma poco», che è una
