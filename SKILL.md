@@ -165,7 +165,7 @@ These capabilities aren't available in any other tool for this API.
 - `ars-sicilia-pp-cli biblioteca cerca` — Cerca nel catalogo bibliografico per autore, titolo, soggetto o ISBN.
 - `ars-sicilia-pp-cli biblioteca multimediali` — Cerca nelle opere multimediali.
 
-**commissioni** — Lavori delle Commissioni: convocazioni (229) e sommari (230).
+**commissioni** — Lavori delle commissioni: convocazioni (229) e sommari (230).
 
 - `ars-sicilia-pp-cli commissioni convocazioni` — Convocazioni delle Commissioni.
 - `ars-sicilia-pp-cli commissioni sommari` — Sommari dei lavori di commissione.
@@ -203,7 +203,7 @@ Attenzione a `ddl iniziative`: **non esiste un flag `--iniziativa`**. Il portale
 - `ars-sicilia-pp-cli interrogazioni cerca` — Cerca interrogazioni per legislatura, firmatario o rubrica.
 - `ars-sicilia-pp-cli interrogazioni get` — Scarica una singola interrogazione.
 
-**leggi** — Leggi della Regione Siciliana (archivio 201): testo storico delle leggi regionali.
+**leggi** — Leggi della Regione Siciliana (archivio 201): cerca e scarica le leggi regionali.
 
 - `ars-sicilia-pp-cli leggi cerca` — Cerca leggi regionali per legislatura, anno, numero o testo. Restituisce **una riga per legge**, non per articolo: l'archivio è indicizzato per articolo e senza aggregazione il `--limit` lo consumavano gli articoli della prima legge (alla domanda «quali leggi nel 2025?» rispondeva con una sola legge). `articoli_trovati` conta gli articoli agganciati **da questa ricerca**, non quelli della legge. Con `--articoli` tornano le righe per articolo: servono con `--testo`, per sapere in quale articolo ricorre il termine. La paginazione si ferma sulle **leggi** chieste, non su un budget di righe stimato prima: le leggi lunghe (finanziarie, ~25 articoli) costano più richieste, le corte meno. Resta un tetto di sicurezza sulle righe lette; se scatta prima di completare le leggi chieste, un avviso su stderr lo dice — **leggilo**, altrimenti un elenco corto sembra completo.
 - `ars-sicilia-pp-cli leggi get` — Scarica una singola legge regionale.
