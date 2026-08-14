@@ -72,26 +72,23 @@ Tell your OpenClaw agent (copy this):
 Install the pp-ars-sicilia skill from https://github.com/mvanhorn/printing-press-library/tree/main/cli-skills/pp-ars-sicilia. The skill defines how its required CLI can be installed.
 ```
 
-## Use with Claude Desktop
+## Use as an MCP server
 
-This CLI ships an [MCPB](https://github.com/modelcontextprotocol/mcpb) bundle — Claude Desktop's standard format for one-click MCP extension installs (no JSON config required).
+Every command of this CLI is also an MCP tool, served over stdio by the `ars-sicilia-pp-mcp` binary. Any MCP client can run it — Claude Desktop, Claude Code, Cursor, VS Code (Copilot), Windsurf, Zed, Codex, Gemini CLI, and the rest of the [MCP client directory](https://modelcontextprotocol.io/clients). Asking in plain language ("quali ddl sulla sanità nella XVIII legislatura?") is usually easier than composing flags, so this is the recommended path for non-technical users.
 
-To install:
+### 1. Install the server binary
 
-1. Download the `.mcpb` for your platform from the [latest release](https://github.com/mvanhorn/printing-press-library/releases/tag/ars-sicilia-current).
-2. Double-click the `.mcpb` file. Claude Desktop opens and walks you through the install.
+The `npx` installer and the pre-built binaries above ship the **CLI** only. Install the MCP binary with Go (1.26.5 or newer) — same command on Linux, macOS, and Windows:
 
-Requires Claude Desktop 1.0.0 or later. Pre-built bundles ship for macOS Apple Silicon (`darwin-arm64`) and Windows (`amd64`, `arm64`); for other platforms, use the manual config below.
+```bash
+go install github.com/mvanhorn/printing-press-library/library/other/ars-sicilia/cmd/ars-sicilia-pp-mcp@latest
+```
 
-<details>
-<summary>Manual JSON config (advanced)</summary>
+It lands in `$(go env GOPATH)/bin` (or `go env GOBIN`); make sure that directory is on your `PATH`.
 
-If you can't use the MCPB bundle (older Claude Desktop, unsupported platform), install the MCP binary and configure it manually.
+### 2. Point your client at it
 
-
-Install the MCP binary from this CLI's published public-library entry or pre-built release.
-
-Add to your Claude Desktop config (`~/Library/Application Support/Claude/claude_desktop_config.json`):
+Most clients accept the same stdio server entry:
 
 ```json
 {
@@ -103,7 +100,15 @@ Add to your Claude Desktop config (`~/Library/Application Support/Claude/claude_
 }
 ```
 
-</details>
+What changes per client is where that entry goes — Claude Desktop's `claude_desktop_config.json`, `.cursor/mcp.json`, VS Code's `mcp.json`, Gemini CLI's `~/.gemini/settings.json` — and occasionally its syntax: Codex takes the same command in TOML (`[mcp_servers.ars-sicilia]` in `config.toml`). See [connect local MCP servers](https://modelcontextprotocol.io/docs/develop/connect-local-servers), or your client's own docs: [Claude Code](https://docs.claude.com/en/docs/claude-code/mcp), [Cursor](https://docs.cursor.com/context/model-context-protocol), [VS Code](https://code.visualstudio.com/docs/copilot/chat/mcp-servers). If your client does not inherit the shell `PATH`, put the absolute path of the binary in `command`.
+
+Claude Code needs no JSON at all:
+
+```bash
+claude mcp add ars-sicilia -- ars-sicilia-pp-mcp
+```
+
+No credentials to configure: the ARS portal is public.
 
 ## Authentication
 
