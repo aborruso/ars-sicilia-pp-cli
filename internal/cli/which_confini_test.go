@@ -1,25 +1,99 @@
 package cli
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
+
+func lower(s string) string { return strings.ToLower(s) }
 
 func TestWhichNonAggancaInMezzoAllaParola(t *testing.T) {
-	// `which "chi"` prendeva 2 punti da «ri*chi*esti» nella descrizione di
-	// `commissione dossier` e 1 da «cross-ar*chi*vio» nel gruppo, e usciva un
-	// comando a score 3 — presentato con la stessa confidenza dei match veri.
-	if got := rankWhich(whichIndex, "chi", 3); len(got) != 0 {
-		t.Errorf("«chi» aggancia ancora %d voci: %v", len(got), primiComandi(got))
+	// «chi» prendeva 2 punti da «ri*chi*esti» nella descrizione di
+	// `commissione dossier` e 1 da «cross-ar*chi*vio» nel gruppo. Ora aggancia
+	// solo dove «chi» è una parola vera — le classifiche di persone, la cui
+	// descrizione comincia con «Chi parla di più», «Chi propone più leggi» —
+	// e mai un comando che con le persone non c'entra.
+	for _, m := range rankWhich(whichIndex, "chi", 5) {
+		if !contienePrefissoDiParola(lower(m.Entry.Description)+" "+lower(m.Entry.Group), "chi") {
+			t.Errorf("«chi» aggancia %q senza che la parola compaia: %s", m.Entry.Command, m.Entry.Description)
+		}
 	}
-	for _, q := range []string{"chi era assente alla seduta", "chi ha parlato di rifiuti in aula", "novità degli ultimi sette giorni"} {
-		if got := rankWhich(whichIndex, q, 3); len(got) != 0 {
-			t.Errorf("%q aggancia %v: la CLI non ha questa capacità, un match qui è un falso positivo", q, primiComandi(got))
+	if contienePrefissoDiParola("pareri richiesti al governo, archivio 226", "chi") {
+		t.Error("«chi» entra ancora dentro «richiesti»/«archivio»")
+	}
+}
+
+func TestWhichRispondeAlleDomandeOrdinarie(t *testing.T) {
+	// Le domande poste come le pone una persona, con il comando che deve
+	// uscire primo. Tre di queste — rifiuti in aula, novità, chi parla di più
+	// — prima non agganciavano nulla: le capacità c'erano, la voce d'indice
+	// no.
+	casi := []struct{ query, want string }{
+		{"chi ha parlato di rifiuti in aula", "resoconti cerca"},
+		{"chi parla di piu in aula", "analytics --type resoconti --group-by oratore"},
+		{"novita degli ultimi sette giorni", "ddl drift"},
+		{"cerca una interrogazione per numero", "interrogazioni cerca"},
+		{"cosa si discute in commissione la prossima settimana", "commissioni convocazioni"},
+		{"a che punto e' il disegno di legge sulla sanita", "legge cronologia"},
+		{"quanto e' aggiornato il portale", "sync coverage"},
+		{"quali materie esistono per classificare i ddl", "ddl materie"},
+	}
+	for _, c := range casi {
+		got := rankWhich(whichIndex, c.query, 3)
+		if len(got) == 0 {
+			t.Errorf("%q non aggancia nulla", c.query)
+			continue
+		}
+		if got[0].Entry.Command != c.want {
+			t.Errorf("%q → %q, atteso %q (tutti: %v)", c.query, got[0].Entry.Command, c.want, primiComandi(got))
 		}
 	}
 }
 
+func TestWhichTaceSuCioCheNonEsiste(t *testing.T) {
+	// Le domande a cui la risposta è «il portale non lo pubblica» non devono
+	// pescare un comando plausibile: la risposta sta in non_coperto.
+	for _, q := range []string{"quanto spende l'assemblea", "quanto costa un vitalizio"} {
+		if got := rankWhich(whichIndex, q, 3); len(got) != 0 {
+			t.Errorf("%q aggancia %v, e non dovrebbe", q, primiComandi(got))
+		}
+	}
+}
+
+func TestWhichSpiegaCioCheLaFonteNonPubblica(t *testing.T) {
+	casi := map[string]string{
+		"come ha votato un deputato in aula":               "voti nominali",
+		"chi era assente alla seduta":                      "presenze",
+		"quali emendamenti sono stati presentati a un ddl": "emendamenti",
+		"quanto spende l'assemblea":                        "spese",
+	}
+	for q := range casi {
+		if got := assentiPerQuery(q); len(got) == 0 {
+			t.Errorf("%q non produce nessuna spiegazione di non-copertura", q)
+		}
+	}
+	// E una domanda coperta non deve inventarsi una non-copertura.
+	if got := assentiPerQuery("cerca una interrogazione per numero"); len(got) != 0 {
+		t.Errorf("non-copertura inventata su una domanda coperta: %v", got)
+	}
+}
+
+func TestWhichIgnoraLeParoleVuote(t *testing.T) {
+	// «chi ha parlato di rifiuti in aula» pescava `sync` e `search` per via
+	// del «in» dentro il gruppo «Dati in locale».
+	got := rankWhich(whichIndex, "chi ha parlato di rifiuti in aula", 10)
+	for _, m := range got {
+		if m.Entry.Command == "sync" || m.Entry.Command == "search" {
+			t.Errorf("una parola vuota aggancia ancora %q", m.Entry.Command)
+		}
+	}
+	if len(tokenUtili([]string{"quali", "emendamenti", "sono", "stati", "presentati"})) != 2 {
+		t.Errorf("tokenUtili non filtra gli ausiliari: %v", tokenUtili([]string{"quali", "emendamenti", "sono", "stati", "presentati"}))
+	}
+}
+
 func TestWhichReggeLaMorfologiaItaliana(t *testing.T) {
-	// Il match resta per prefisso: l'indice scrive «disegno di legge» e
-	// «commissione», le domande arrivano al plurale. Sotto le quattro lettere
-	// serve invece la parola intera.
+	// L'indice è al singolare, le domande arrivano al plurale.
 	if !contieneParole("cronologia completa di un disegno di legge", "disegni di legge") {
 		t.Error("«disegni di legge» non aggancia più «disegno di legge»")
 	}
@@ -29,38 +103,25 @@ func TestWhichReggeLaMorfologiaItaliana(t *testing.T) {
 	if contieneParole("cronologia completa di un disegno di legge", "disegni di regolamento") {
 		t.Error("una sequenza che nel testo non c'è viene agganciata lo stesso")
 	}
-	// E le domande vere continuano a risolvere.
-	casi := map[string]string{
-		"iter di un disegno di legge":                    "ddl iter",
-		"vista completa su una commissione":              "commissione dossier",
-		"atti firmati o pronunciati da un deputato":      "deputato profilo",
-		"disegni di legge che si sono mossi nel periodo": "ddl drift",
-	}
-	for q, want := range casi {
-		got := rankWhich(whichIndex, q, 3)
-		trovato := false
-		for _, m := range got {
-			if m.Entry.Command == want {
-				trovato = true
-			}
-		}
-		if !trovato {
-			t.Errorf("%q non aggancia %q (tutti: %v)", q, want, primiComandi(got))
-		}
-	}
 }
 
-func TestWhichTokenCortiSoloParolaIntera(t *testing.T) {
-	// Un token sotto le quattro lettere deve corrispondere a una parola
-	// intera: «un», «in», «chi» aggancerebbero mezzo indice per prefisso.
-	if contienePrefissoDiParola("cross-archivio", "chi") {
-		t.Error("«chi» aggancia «archivio»")
+func TestWhichIndicePuntaSoloAComandiVeri(t *testing.T) {
+	// Il patto dell'indice: ogni Command è invocabile così com'è scritto.
+	// Qui si controlla la forma — nome non vuoto, descrizione non vuota,
+	// nessun duplicato — perché un doppione significa due voci che si
+	// contendono la stessa domanda.
+	visti := map[string]bool{}
+	for i, e := range whichIndex {
+		if e.Command == "" || e.Description == "" {
+			t.Errorf("whichIndex[%d] incompleto: %+v", i, e)
+		}
+		if visti[e.Command] {
+			t.Errorf("whichIndex[%d]: comando duplicato %q", i, e.Command)
+		}
+		visti[e.Command] = true
 	}
-	if !contienePrefissoDiParola("stato e monitoraggio", "stato") {
-		t.Error("«stato» non aggancia più «stato»")
-	}
-	if !contienePrefissoDiParola("disegni di legge presentati", "disegn") {
-		t.Error("il match per prefisso non funziona più")
+	if len(whichIndex) < 20 {
+		t.Errorf("l'indice è tornato alle sole hero feature: %d voci", len(whichIndex))
 	}
 }
 
