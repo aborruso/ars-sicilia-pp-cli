@@ -82,6 +82,54 @@ func firmatariDiLegislatura(ctx context.Context, dbPath string, legisl int) ([]s
 	return out, rows.Err()
 }
 
+// contatore è il solo pezzo di client che serve alla classifica: una richiesta
+// per nome, e il totale letto dalla pagina di apertura sessione. Sta qui come
+// interfaccia perché il ciclo qui sotto decide se il comando dice il vero o no
+// — e una regola del genere va difesa da un test, non dalla buona volontà di
+// chi la rilegge.
+type contatore interface {
+	Count(ctx context.Context, arc icaro.Archive, opts icaro.SearchOptions) (int, error)
+}
+
+// classificaCofirme interroga il portale una volta per nome e restituisce la
+// classifica insieme all'elenco di chi non è stato misurato. Chi non risponde
+// non vale zero: vale "non lo sappiamo", ed è il chiamante a doverlo dire.
+func classificaCofirme(ctx context.Context, c contatore, arc icaro.Archive, legisl int, nomi []string, avanzamento func(fatti, totale int)) ([]analyticsRow, []string, error) {
+	rows := make([]analyticsRow, 0, len(nomi))
+	var persi []string
+	for i, nome := range nomi {
+		if avanzamento != nil {
+			avanzamento(i+1, len(nomi))
+		}
+		n, err := c.Count(ctx, arc, icaro.SearchOptions{ISISRaw: cofirmaExpr(legisl, nome)})
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil, persi, ctx.Err()
+			}
+			// Il 429 non è una richiesta persa fra le altre: è il portale che
+			// chiede tregua. Archiviarlo in `persi` e proseguire spara le decine
+			// di richieste rimaste contro un backend che ha già detto basta, e
+			// perde il codice di uscita 7 su cui si regolano gli script.
+			if rlErr := new(icaro.HTTPRateLimitError); errors.As(err, &rlErr) {
+				return nil, persi, rateLimitErr(fmt.Errorf("classifica cofirme: %w", err))
+			}
+			persi = append(persi, nome)
+			continue
+		}
+		if n > 0 {
+			rows = append(rows, analyticsRow{Chiave: nome, Conteggio: n})
+		}
+	}
+	// Zero misurati non è una classifica vuota, è un comando fallito. Senza
+	// questo ramo un consumatore JSON leggerebbe `[]` con exit 0 come «nessun
+	// deputato ha cofirmato nulla»: la nota che avvisa va su stderr, e chi legge
+	// solo stdout non la vede. Stessa regola di SpeakerSessionCounts.
+	if len(rows) == 0 && len(persi) > 0 {
+		return nil, persi, fmt.Errorf("classifica cofirme: nessuno dei %d deputati misurato, il portale non ha risposto", len(persi))
+	}
+	return rows, persi, nil
+}
+
 // runCofirmeAnalyticsLive costruisce la classifica delle cofirme interrogando il
 // portale una volta per deputato.
 func runCofirmeAnalyticsLive(cmd *cobra.Command, flags *rootFlags, typ string, legisl, limit int, dbPath string) error {
@@ -111,40 +159,18 @@ func runCofirmeAnalyticsLive(cmd *cobra.Command, flags *rootFlags, typ string, l
 		return err
 	}
 
-	rows := make([]analyticsRow, 0, len(nomi))
-	var persi []string
-	for i, nome := range nomi {
-		if !flags.asJSON {
-			fmt.Fprintf(os.Stderr, "\rclassifica cofirme %s (leg %d): %d/%d   ", typ, legisl, i+1, len(nomi))
-		}
-		n, err := c.Count(ctx, *arc, icaro.SearchOptions{ISISRaw: cofirmaExpr(legisl, nome)})
-		if err != nil {
-			if ctx.Err() != nil {
-				return ctx.Err()
-			}
-			// Il 429 non è una richiesta persa fra le altre: è il portale che
-			// chiede tregua. Archiviarlo in `persi` e proseguire spara le decine
-			// di richieste rimaste contro un backend che ha già detto basta, e
-			// perde il codice di uscita 7 su cui si regolano gli script.
-			if rlErr := new(icaro.HTTPRateLimitError); errors.As(err, &rlErr) {
-				return rateLimitErr(fmt.Errorf("classifica cofirme: %w", err))
-			}
-			persi = append(persi, nome)
-			continue
-		}
-		if n > 0 {
-			rows = append(rows, analyticsRow{Chiave: nome, Conteggio: n})
+	var avanzamento func(fatti, totale int)
+	if !flags.asJSON {
+		avanzamento = func(fatti, totale int) {
+			fmt.Fprintf(os.Stderr, "\rclassifica cofirme %s (leg %d): %d/%d   ", typ, legisl, fatti, totale)
 		}
 	}
+	rows, persi, err := classificaCofirme(ctx, c, *arc, legisl, nomi, avanzamento)
 	if !flags.asJSON {
 		fmt.Fprintln(os.Stderr)
 	}
-	// Zero misurati non è una classifica vuota, è un comando fallito. Senza
-	// questo ramo un consumatore JSON leggerebbe `[]` con exit 0 come «nessun
-	// deputato ha cofirmato nulla»: la nota qui sotto va su stderr e chi legge
-	// solo stdout non la vede. Stessa regola di SpeakerSessionCounts.
-	if len(rows) == 0 && len(persi) > 0 {
-		return fmt.Errorf("classifica cofirme: nessuno dei %d deputati misurato, il portale non ha risposto", len(persi))
+	if err != nil {
+		return err
 	}
 	// Chi non è stato misurato va nominato, non contato zero: una classifica
 	// muta su un buco si legge come «questo deputato cofirma poco», che è una
