@@ -1,6 +1,6 @@
 # Le anagrafiche stanno su un altro sito: mappa di www.ars.sicilia.it e cosa integrare
 
-Sopralluogo del 13 agosto 2026. La CLI vive tutta su `dati.ars.sicilia.it` — il motore documentale (atti, sedute, testi). Le **anagrafiche** — chi è chi, chi sta in quale gruppo, con quali date — stanno su `www.ars.sicilia.it`, che la CLI non tocca mai. Sono due siti e due tecnologie diverse.
+Sopralluogo del 13 agosto 2026. La CLI vive tutta su `dati.ars.sicilia.it` — il motore documentale (atti, sedute, testi). Le **anagrafiche** — chi è chi, chi sta in quale gruppo, con quali date — stanno su `www.ars.sicilia.it`, che la CLI non toccava mai. Sono due siti e due tecnologie diverse. Dal 16/08/2026 la CLI legge anche `www.` («Anagrafiche dal sito istituzionale»): il presente documento è la mappa di ciò che c'è di là e di ciò che è già stato integrato.
 
 ## Cosa c'è di là
 
@@ -57,7 +57,7 @@ Due conseguenze che valgono più della mappa:
 ## Cosa varrebbe la pena integrare, in ordine di resa
 
 1. **`deputato anagrafica <nome>`** — la scheda: nascita, studi, professione, email, e per ogni legislatura lista/collegio/preferenze, gruppo con data, cariche con date. È il dato che oggi manca del tutto e che nessun altro comando può ricostruire.
-2. **`gruppo` / `gruppi`** — elenco dei gruppi per legislatura (XVIII, XVII, XVI), composizione, presidente, email del gruppo. Chiude il buco per cui da un nome di gruppo trovato negli atti non si risale a nessuno.
+2. ~~**`gruppo` / `gruppi`**~~ **FATTO (16/08/2026)**: `gruppi elenco` (legisl 16/17/18, una richiesta) e `gruppi get <slug-o-nome>` (composizione: cariche, collegio, email, scheda). `gruppi elenco --deputato "<nome>"` risponde alla domanda inversa — in quale gruppo sta un parlamentare — e chiude il buco per cui da un nome di gruppo trovato negli atti non si risaliva a nessuno. Selettori e markup in `internal/wwwclient/gruppi.go`, certificati dalle fixture in `testdata/`. Nota dell'implementazione: il conteggio dei componenti dei 10 gruppi della XVIII fa 70, il numero dei deputati ARS — se un'estrazione ne perde uno, il test `TestSommaComponentiXVIIIE70` fallisce.
 3. **Le espressioni ISIS come sorgente autorevole** — invece di costruirle a mano, leggerle dalla scheda: risolve insieme il nome per legislatura e la cofirma in diretta. È l'integrazione con il rapporto valore/righe migliore.
 4. **`/agenda`** — sedute e convocazioni già calendarizzate. Da valutare: si sovrappone a `commissioni convocazioni`, ma quello sta sul backend `/bd/`, che è il pezzo fragile del portale documentale (e il 13/08 era giù del tutto, mentre `/agenda` rispondeva). Verificato in quell'occasione che le due fonti concordano: `sync coverage` dava convocazioni al 2026-09-02, e `/agenda` mostrava «Mercoledì 02 Settembre 2026».
 
@@ -66,4 +66,4 @@ Due conseguenze che valgono più della mappa:
 - **Nessuna API, solo HTML Drupal**: i selettori vanno trattati come i `Columns` degli archivi Icaro — verificati contro la pagina viva e documentati, perché un restyling li rompe in silenzio.
 - **Seconda fonte, seconda latenza**: `sync coverage` oggi misura la copertura di `dati.`; se entra `www.` va detto quale delle due si sta guardando.
 - **Gli slug non sono derivabili dal nome**: `/deputati/pellegrino-stefano-0` ha un suffisso numerico, `la-rocca-margherita` e `dagostino-nicola` normalizzano l'apostrofo in modo diverso. L'indice `/xviii-legislatura` va letto, non indovinato.
-- **`?idLeg=` non è la legislatura**: XVIII è `71`, XVII è `17`, XVI è `16`. Il numero va mappato, non calcolato.
+- **`?idLeg=` non è la legislatura**: XVIII è `71`, XVII è `17`, XVI è `16`. Il numero va mappato, non calcolato. (Sull'elenco gruppi il portale accetta anche `idLeg=18` come alias di 71: la normalizzazione al numero arabo canonico — 18, 17, 16 — la fa la CLI.)
