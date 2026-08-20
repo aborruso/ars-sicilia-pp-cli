@@ -579,8 +579,20 @@ func avvisoSedutaDataIncoerente(legisl int, sedute map[int]bool) string {
 	for _, n := range numeri {
 		testo = append(testo, "n. "+itoa(n))
 	}
+	// Il ripiego NON è `resoconti cerca --data`, che è quello della guardia
+	// gemella: là la data è la metà affidabile e si cerca il numero, qui è la
+	// metà contestata e cercarla torna vuoto — sulla data incriminata della
+	// L.R. 9/2020 `resoconti cerca --legisl 17 --data 2020-05-02` dà `[]`, cioè
+	// proprio la conclusione «resoconto mancante» che il marcatore esiste per
+	// evitare. La metà su cui si può contare è il numero: `resoconti get 17
+	// 187` porta la data autorevole della seduta (28.04.20, nel campo Data).
+	//
+	// «una data sola» è la misura, non la deduzione: dall'iter non si può dire
+	// quale delle due righe sbagli, e una seduta sospesa e ripresa in un altro
+	// giorno darebbe la stessa coppia di eventi. Perciò si dice cosa si è
+	// visto e si lascia al lettore la conclusione.
 	return fmt.Sprintf(
-		"la fonte dichiara la stessa seduta d'Aula (%s) su date diverse, e una seduta ha una data sola: almeno una delle date è sbagliata. Quegli eventi portano `anomalia: true` e il link al resoconto è omesso invece di puntare al giorno sbagliato — trova la seduta vera con `resoconti cerca --legisl %d --data <data>`.",
+		"la fonte dichiara la stessa seduta d'Aula (%s) su date diverse, mentre l'archivio resoconti le assegna una data sola: la coppia seduta-data non torna. Quegli eventi portano `anomalia: true` e il link al resoconto è omesso invece di puntare a un giorno che potrebbe essere quello sbagliato — la data autorevole della seduta si legge con `resoconti get %d <numero-seduta>` (campo `fields.Data`).",
 		strings.Join(testo, ", "), legisl)
 }
 
