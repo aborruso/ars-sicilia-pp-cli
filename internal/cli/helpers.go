@@ -625,13 +625,22 @@ func yieldsFields(data json.RawMessage) bool {
 // dare il titolo dell'atto, non quello di trentuno eventi. Cambia solo che ora
 // lo si viene a sapere, e si legge da dove ripartire.
 func warnArrayScartato(originale, filtrato json.RawMessage) {
+	if msg := avvisoArrayScartato(originale, filtrato); msg != "" {
+		fmt.Fprintln(os.Stderr, msg)
+	}
+}
+
+// avvisoArrayScartato torna il testo dell'avviso, o "" quando non c'è nulla da
+// dire. Separato dal warn per poterlo verificare senza catturare stderr, come
+// annoNonPinnatoHint.
+func avvisoArrayScartato(originale, filtrato json.RawMessage) string {
 	var orig map[string]json.RawMessage
 	if json.Unmarshal(originale, &orig) != nil {
-		return
+		return ""
 	}
 	var filt map[string]json.RawMessage
 	if json.Unmarshal(filtrato, &filt) != nil {
-		return
+		return ""
 	}
 	for _, k := range objectKeys(originale) {
 		if _, resta := filt[k]; resta {
@@ -646,11 +655,11 @@ func warnArrayScartato(originale, filtrato json.RawMessage) {
 			continue
 		}
 		sort.Strings(campi)
-		fmt.Fprintf(os.Stderr,
-			"hint: --select: %s (%d righe) non esce, perché tutti i nomi chiesti esistono già nella radice e la radice vince. Per vedere l'elenco aggiungi un nome che vive nelle sue righe: %s.\n",
+		return fmt.Sprintf(
+			"hint: --select: %s (%d righe) non esce, perché tutti i nomi chiesti esistono già nella radice e la radice vince. Per vedere l'elenco aggiungi un nome che vive nelle sue righe: %s.",
 			k, len(arr), strings.Join(campi, ", "))
-		return
 	}
+	return ""
 }
 
 // warnUnknownSelectFields avverte su stderr quando un nome passato a --select
