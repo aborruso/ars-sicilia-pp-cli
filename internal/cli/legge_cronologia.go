@@ -42,13 +42,23 @@ esiste in piu' anni della stessa legislatura.`,
 				}
 				return usageErr(fmt.Errorf("richiesti 2 argomenti: <legisl> e <numero>"))
 			}
-			legisl, err := atoiArg(args[0], "legisl")
-			if err != nil {
-				return err
-			}
-			numero, err := atoiArg(args[1], "numero")
-			if err != nil {
-				return err
+			legisl, errL := atoiArg(args[0], "legisl")
+			numero, errN := atoiArg(args[1], "numero")
+			if errL != nil || errN != nil {
+				// Sotto --dry-run (e sotto verify) gli argomenti possono essere
+				// segnaposto: la matrice di collaudo sonda i comandi scritti a
+				// mano con valori finti (`mock-value`), e prima di questa
+				// anteprima il ramo dry-run usciva 0 senza guardarli. Fallire
+				// qui trasformerebbe una sonda che passava in un errore, quindi
+				// si ripiega sull'help come fa il ramo degli argomenti mancanti
+				// qui sopra: un'uscita non muta, e con codice 0.
+				if dryRunOK(flags) || cliIsVerify() {
+					return cmd.Help()
+				}
+				if errL != nil {
+					return errL
+				}
+				return errN
 			}
 			if dryRunOK(flags) {
 				return emitLeggeCronologiaDryRun(cmd, legisl, numero, flagAnno)

@@ -195,3 +195,54 @@ func TestDeputatoProfiloDryRunElencaTuttiGliArchivi(t *testing.T) {
 		t.Errorf("resoconti: params = %v, atteso il nome come testo libero", params)
 	}
 }
+
+// La matrice di collaudo sonda i comandi scritti a mano con argomenti
+// segnaposto (`mock-value`). Prima delle anteprime il ramo dry-run usciva 0
+// senza guardarli; dopo, un argomento non numerico li faceva fallire — una
+// sonda che passava trasformata in errore. Il ripiego e' l'help, come sul ramo
+// degli argomenti mancanti.
+func TestDryRunConArgomentiSegnapostoNonFallisce(t *testing.T) {
+	flags := &rootFlags{dryRun: true}
+	casi := []struct {
+		nome string
+		cmd  *cobra.Command
+		args []string
+	}{
+		{"legge cronologia", newNovelLeggeCronologiaCmd(flags), []string{"mock-value", "mock-value"}},
+		{"ddl iter", newNovelDdlIterCmd(flags), []string{"mock-value", "mock-value"}},
+	}
+	for _, c := range casi {
+		var buf bytes.Buffer
+		c.cmd.SetOut(&buf)
+		c.cmd.SetErr(&buf)
+		c.cmd.SetArgs(c.args)
+		if err := c.cmd.Execute(); err != nil {
+			t.Errorf("%s: --dry-run con argomenti segnaposto ha fallito: %v", c.nome, err)
+		}
+		if buf.Len() == 0 {
+			t.Errorf("%s: uscita muta; una sonda --dry-run deve stampare qualcosa", c.nome)
+		}
+	}
+}
+
+// Senza --dry-run un argomento non numerico resta un errore: il ripiego vale
+// solo per le sonde, non nasconde un uso sbagliato.
+func TestArgomentoNonNumericoRestaErroreSenzaDryRun(t *testing.T) {
+	for _, c := range []struct {
+		nome string
+		cmd  *cobra.Command
+	}{
+		{"legge cronologia", newNovelLeggeCronologiaCmd(&rootFlags{})},
+		{"ddl iter", newNovelDdlIterCmd(&rootFlags{})},
+	} {
+		var buf bytes.Buffer
+		c.cmd.SetOut(&buf)
+		c.cmd.SetErr(&buf)
+		c.cmd.SilenceUsage = true
+		c.cmd.SilenceErrors = true
+		c.cmd.SetArgs([]string{"mock-value", "mock-value"})
+		if err := c.cmd.Execute(); err == nil {
+			t.Errorf("%s: atteso errore su argomento non numerico senza --dry-run", c.nome)
+		}
+	}
+}
