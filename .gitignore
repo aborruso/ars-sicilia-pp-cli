@@ -41,3 +41,10 @@ bin/
 # quel documento ne e' la mappa dei selettori, cioe' il perche' di quel
 # codice, ed e' lo stesso genere di isis-query-syntax.md.
 # Controllo prima del commit di publish: `git diff --cached --stat`.
+
+# Strumenti locali: nessun file tracciato, e non devono finire nella libreria
+# pubblica. Elencarli qui non e' solo igiene di `git status`: il guard del
+# publish (pp-publish-guard.sh) riconosce il materiale locale chiedendo a QUESTO
+# file, quindi cio' che non e' scritto qui il publish se lo porta dietro.
+.omp/
+openspec/
