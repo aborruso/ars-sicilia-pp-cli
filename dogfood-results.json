@@ -1,38 +1,34 @@
 {
   "dir": "\u003ccli-dir\u003e/ars-sicilia",
-  "spec_path": "\u003crunstate\u003e/ars-sicilia-spec.yaml",
-  "spec_source": "caller",
   "verdict": "WARN",
   "path_check": {
     "tested": 0,
     "valid": 0,
-    "valid_pct": 0,
-    "skipped": true,
-    "detail": "internal-yaml spec: paths validated at parse time"
+    "valid_pct": 0
   },
   "auth_check": {
     "spec_scheme": "",
-    "generated_format": "unknown",
+    "generated_format": "",
     "match": true,
-    "detail": "no bot/bearer/basic scheme detected"
+    "detail": "spec not provided; auth protocol check skipped"
   },
   "browser_session_check": {
     "required": false,
     "pass": true,
-    "detail": "browser-session auth not required"
+    "detail": "spec not provided; browser-session auth check skipped"
   },
   "oauth_scope_coverage_check": {
     "checked": 0,
     "covered": 0,
     "skipped": true,
-    "detail": "no OAuth-scoped endpoints in spec"
+    "detail": "spec not provided; OAuth scope coverage check skipped"
   },
   "dead_flags": {
-    "total": 18,
+    "total": 19,
     "dead": 0
   },
   "dead_functions": {
-    "total": 51,
+    "total": 55,
     "dead": 0
   },
   "pipeline_check": {
@@ -51,8 +47,8 @@
   },
   "wiring_check": {
     "command_tree": {
-      "defined": 63,
-      "registered": 63
+      "defined": 69,
+      "registered": 69
     },
     "config_consistency": {
       "consistent": true
@@ -65,8 +61,9 @@
     }
   },
   "novel_features_check": {
-    "planned": 8,
-    "found": 8
+    "planned": 0,
+    "found": 0,
+    "skipped": true
   },
   "mcp_surface_parity": {
     "state": "runtime_walking",
@@ -74,27 +71,45 @@
     "detail": "MCP surface mirrors the Cobra tree at runtime"
   },
   "reimplementation_check": {
-    "checked": 8,
-    "exempted_via_store": 4,
-    "exempted_via_client_directive": 4
+    "checked": 0,
+    "exempted_via_store": 0,
+    "skipped": true
   },
   "source_client_check": {
-    "checked": 4
+    "checked": 9,
+    "findings": [
+      {
+        "package": "icaroclient",
+        "file": "internal/icaroclient/bd.go",
+        "reason": "outbound HTTP without rate limiter or typed 429 handling"
+      },
+      {
+        "package": "wwwclient",
+        "file": "internal/wwwclient/gruppi.go",
+        "reason": "outbound HTTP without rate limiter or typed 429 handling"
+      },
+      {
+        "package": "wwwclient",
+        "file": "internal/wwwclient/www.go",
+        "reason": "outbound HTTP without typed RateLimitError or 429 status check (swallows throttling as empty results)"
+      }
+    ]
   },
   "print_json_filtered_check": {
-    "checked": 64
+    "checked": 74
   },
   "test_presence": {
-    "checked": 1
+    "checked": 2
   },
   "naming_check": {
-    "checked": 64
+    "checked": 74
   },
   "sync_param_drop_check": {
     "checked": 0,
     "skipped": true
   },
   "issues": [
-    "sync uses generic Upsert only"
+    "sync uses generic Upsert only",
+    "3 source client file(s) without rate-limit handling: internal/icaroclient/bd.go — outbound HTTP without rate limiter or typed 429 handling; internal/wwwclient/gruppi.go — outbound HTTP without rate limiter or typed 429 handling; internal/wwwclient/www.go — outbound HTTP without typed RateLimitError or 429 status check (swallows throttling as empty results)"
   ]
 }
