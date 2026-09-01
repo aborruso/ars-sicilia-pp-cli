@@ -280,3 +280,16 @@ func TestFraseDegradata_EspressioniIntatte(t *testing.T) {
 		}
 	}
 }
+
+// Un titolo copiato in stampatello non porta il segnale della maiuscola: la
+// congiunzione va scartata come in minuscolo, altrimenti l'AND muto torna
+// proprio sul caso che il fix esiste per coprire.
+func TestFraseDegradata_TuttoMaiuscolo(t *testing.T) {
+	expr, scartati := FraseDegradata("SVILUPPO E COESIONE")
+	if expr != "SVILUPPO adj2 COESIONE" {
+		t.Errorf("FraseDegradata(maiuscolo) = %q, want %q", expr, "SVILUPPO adj2 COESIONE")
+	}
+	if len(scartati) != 1 || scartati[0] != "E" {
+		t.Errorf("scartati = %v, want [E]", scartati)
+	}
+}

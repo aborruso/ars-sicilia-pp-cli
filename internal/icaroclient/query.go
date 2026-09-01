@@ -165,10 +165,17 @@ func adjExpr(v string) (string, []string) {
 	if len(fields) < 2 {
 		return v, nil
 	}
-	for _, f := range fields {
-		// Operatore scritto in maiuscolo: espressione deliberata, intatta.
-		if isISISOperator(f) && f == strings.ToUpper(f) {
-			return v, nil
+	// La maiuscola distingue l'operatore dalla parola solo se nella frase c'è
+	// anche qualcosa di minuscolo. Un titolo copiato in stampatello dal
+	// portale — «SVILUPPO E COESIONE» — non porta quel segnale: leggere «E»
+	// come operatore lì rimetterebbe in piedi l'AND muto, e senza nemmeno
+	// l'avviso.
+	if strings.ToUpper(v) != v {
+		for _, f := range fields {
+			// Operatore scritto in maiuscolo: espressione deliberata, intatta.
+			if isISISOperator(f) && f == strings.ToUpper(f) {
+				return v, nil
+			}
 		}
 	}
 	var parti, scartati []string
