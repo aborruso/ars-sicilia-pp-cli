@@ -317,22 +317,43 @@ func punteggiaturaHint(slug string, params map[string]string) string {
 		flag = append(flag, k)
 	}
 	sort.Strings(flag)
-	var pezzi []string
+
+	// Due avvisi, non uno, perche' descrivono due cose diverse. Sui campi
+	// normali la punteggiatura diventa uno spazio. Su un identificativo no: la
+	// fonte lo tiene sia unito sia a token separati, dalle cifre il
+	// raggruppamento non si deduce, e partono tutte le segmentazioni possibili
+	// in OR. Infilare il secondo caso nella frase del primo direbbe
+	// «sostituiti da spazio» di una riscrittura che non e' quella — ed e' lo
+	// stesso difetto, un messaggio che afferma qualcosa di non vero della
+	// corsa che descrive.
+	var spazi, identificativi []string
+	rimossiSpazi := map[string][]string{}
 	for _, k := range flag {
 		pulito, _ := icaro.ValoreRipulito(k, params[k])
-		// Su un campo identificativo non parte una grafia sola: la fonte tiene
-		// lo stesso ISBN sia unito sia coi separatori, quindi si spediscono
-		// entrambe in OR. Dire «è partito come X» annuncerebbe metà della
-		// query — la metà che su quel record trova zero.
 		if icaro.CampoIdentificativo(k) {
-			pezzi = append(pezzi, fmt.Sprintf("--%s «%s» è partito in entrambe le grafie, %s", k, strings.TrimSpace(params[k]), icaro.EspressioneIdentificativo(pulito)))
+			// Il NUMERO, non l'espressione: sono quasi mille caratteri, e un
+			// avviso che riversa la query nel terminale non lo legge nessuno.
+			// Chi la vuole vedere ha --dry-run.
+			identificativi = append(identificativi, fmt.Sprintf("--%s «%s» è partito in %d grafie",
+				k, strings.TrimSpace(params[k]), icaro.NumeroGrafie(pulito)))
 			continue
 		}
-		pezzi = append(pezzi, fmt.Sprintf("--%s «%s» è partito come «%s»", k, strings.TrimSpace(params[k]), pulito))
+		spazi = append(spazi, fmt.Sprintf("--%s «%s» è partito come «%s»", k, strings.TrimSpace(params[k]), pulito))
+		rimossiSpazi[k] = rimossi[k]
 	}
-	return fmt.Sprintf(
-		"hint: il motore del portale rifiuta la punteggiatura dentro un valore, quindi %s (%s sostituiti da spazio). Non è una resa: il portale indicizza la punteggiatura come separatore di parole, e in un valore di campo lo spazio vale adiacenza. Per scrivere l'espressione a mano usa --isis-query.",
-		strings.Join(pezzi, "; "), caratteriHint(rimossi))
+
+	var frasi []string
+	if len(spazi) > 0 {
+		frasi = append(frasi, fmt.Sprintf(
+			"il motore del portale rifiuta la punteggiatura dentro un valore, quindi %s (%s sostituiti da spazio). Non è una resa: il portale indicizza la punteggiatura come separatore di parole, e in un valore di campo lo spazio vale adiacenza.",
+			strings.Join(spazi, "; "), caratteriHint(rimossiSpazi)))
+	}
+	if len(identificativi) > 0 {
+		frasi = append(frasi, fmt.Sprintf(
+			"%s: l'archivio tiene lo stesso identificativo sia unito sia a gruppi separati, e dalle cifre il raggruppamento non si deduce (dipende dal registrante), quindi partono tutte le segmentazioni possibili. `--dry-run` mostra l'espressione.",
+			strings.Join(identificativi, "; ")))
+	}
+	return "hint: " + strings.Join(frasi, " ") + " Per scrivere l'espressione a mano usa --isis-query."
 }
 
 // caratteriHint nomina i caratteri tolti, una volta ciascuno e in ordine.
