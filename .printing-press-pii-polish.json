@@ -1,6 +1,6 @@
 {
-  "timestamp": "2026-08-22T15:37:28.038348659Z",
-  "cli_dir": "\u003ccli-dir\u003e",
+  "timestamp": "2026-08-23T11:36:14.179623718Z",
+  "cli_dir": "\u003ccli-dir\u003e/ars-sicilia",
   "findings": [
     {
       "kind": "email",

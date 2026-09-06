@@ -257,7 +257,6 @@ func TestArgomentoNonNumericoRestaErroreSenzaDryRun(t *testing.T) {
 	}
 }
 
-
 // L'anteprima /bd/ non deve spacciare i filtri della riga di comando per campi
 // della POST: searchBD non li spedisce come li riceve. I nomi passano per
 // spec.fields, i selettori di modalità si aggiungono da spec.static, e `data`,
@@ -308,7 +307,6 @@ func TestDryRunBDDistingueCampiPostEFiltriDifferiti(t *testing.T) {
 		t.Errorf("post_fields = %v: `data` non e' un campo del backend", post)
 	}
 }
-
 
 // Con --data il percorso vivo non manda una richiesta: ne manda una per anno
 // dell'intervallo, ciascuna paginata. Un'anteprima che mostra una sola voce e
@@ -385,7 +383,6 @@ func TestDryRunBDEnumeraGliAnniDellIntervallo(t *testing.T) {
 	}
 }
 
-
 // `*/cerca --dry-run` passava SEMPRE da normalizeParams, mentre runCerca lo
 // salta sugli archivi /bd/ (la traduzione avviene dentro searchBD). Cosi'
 // `--codcom 6` usciva riscritto in `commissione: SESTA` solo nell'anteprima:
@@ -434,7 +431,6 @@ func TestEmitDryRunNonNormalizzaSugliArchiviBD(t *testing.T) {
 		t.Errorf("isis_query = %q: su Icaro --data va normalizzata in AAMMGG come fa runCerca", q)
 	}
 }
-
 
 // Un filtro che non si parsa fa fallire searchBD PRIMA di mandare qualunque
 // cosa. L'anteprima deve fallire allo stesso modo: stampare una richiesta
