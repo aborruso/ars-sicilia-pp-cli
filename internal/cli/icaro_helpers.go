@@ -925,12 +925,37 @@ func bdScheda(ctx context.Context, c *icaro.Client, arc icaro.Archive, params ma
 	// mentre il testo c'è ed è nel PDF. È lo stesso principio dell'avviso su
 	// `--group-by cofirmatari`: quando il dato non si può dare, si dice dov'è.
 	nota := "questo record è la scheda del backend /bd/, la fonte del documento per questo archivio: non ha il campo `body`. Il testo integrale non manca, sta nel PDF."
-	pdf, err := c.SchedaAllegatoURL(ctx, r.URL)
-	if err != nil || pdf == "" {
-		out["nota"] = nota + " Questa volta però la scheda non ha restituito l'allegato: apri `url` a mano."
+	// Una richiesta sola per tutto: la pagina della scheda si scaricava già per
+	// tenerne il solo href del PDF, e dentro il portale dichiara anche chi ha
+	// presieduto, chi ha parlato con quale gruppo, e i documenti della seduta.
+	// Sono campi che la CLI non aveva da nessun'altra parte: «chi ha parlato
+	// nella seduta N» si poteva chiedere solo ad `analytics --group-by oratore`,
+	// che è per legislatura e costa una novantina di richieste.
+	scheda, err := c.Scheda(ctx, r.URL)
+	if err != nil || scheda == nil {
+		out["nota"] = nota + " Questa volta però la scheda non si è aperta: apri `url` a mano."
 		return out, nil // la scheda non si è aperta: meglio i metadati che niente
 	}
-	out["pdf_url"] = pdf
+	// I blocchi si espongono anche quando il PDF non c'è: sono quello che la
+	// scheda ha comunque detto, e su una seduta senza allegato sono l'unica cosa
+	// che si porta a casa.
+	if len(scheda.Presidenza) > 0 {
+		out["presidenza"] = scheda.Presidenza
+	}
+	if len(scheda.Oratori) > 0 {
+		out["oratori"] = scheda.Oratori
+	}
+	if len(scheda.ODG) > 0 {
+		out["odg"] = scheda.ODG
+	}
+	if len(scheda.Allegati) > 0 {
+		out["allegati"] = scheda.Allegati
+	}
+	if scheda.PDFURL == "" {
+		out["nota"] = nota + " Questa volta però la scheda non ha restituito l'allegato: apri `url` a mano."
+		return out, nil
+	}
+	out["pdf_url"] = scheda.PDFURL
 	out["nota"] = nota + " Scaricalo da `pdf_url`."
 	return out, nil
 }
@@ -1056,6 +1081,16 @@ func runGetExtra(cmd *cobra.Command, flags *rootFlags, archiveSlug string, legis
 	params := getSearchParams(legisl, numero, extra)
 	if flags.dryRun || cliIsVerify() {
 		return emitGetDryRun(cmd, *arc, legisl, numero, params)
+	}
+	// `get` va in rete e basta: il documento non sta nello store, che delle
+	// righe sincronizzate non tiene né `body` né `pdf_url`. Dirlo qui, perché
+	// senza questa riga `--data-source local` — che promette «solo dati
+	// sincronizzati» — veniva ignorato in silenzio: la richiesta partiva lo
+	// stesso e la risposta usciva con exit 0, senza un modo per accorgersi che
+	// il vincolo non era stato rispettato. La macchina per rifiutare c'era già,
+	// nessun `get` la chiamava.
+	if err := validateDataSourceStrategy(flags, "live"); err != nil {
+		return err
 	}
 	c, err := icaro.New(nil)
 	if err != nil {
