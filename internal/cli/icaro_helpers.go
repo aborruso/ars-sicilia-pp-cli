@@ -900,7 +900,7 @@ func firmatariByDoc(ctx context.Context, c *icaro.Client, arc icaro.Archive, rec
 // sfiora i 5) e il testo estratto supera i 200.000 caratteri, che non ha senso
 // far transitare per default. L'URL è stabile e citabile, quindi chi vuole il
 // testo lo prende con lo strumento che preferisce.
-func bdScheda(ctx context.Context, c *icaro.Client, arc icaro.Archive, params map[string]string, legisl, numero int) (map[string]any, error) {
+func bdScheda(ctx context.Context, c *icaro.Client, arc icaro.Archive, params map[string]string, legisl, numero int, opts getOpts) (map[string]any, error) {
 	recs, err := c.Search(ctx, arc, icaro.SearchOptions{
 		Params: params, // grezzi: gli archivi /bd/ non passano da normalizeParams
 		Limit:  1,
@@ -950,6 +950,16 @@ func bdScheda(ctx context.Context, c *icaro.Client, arc icaro.Archive, params ma
 	}
 	if len(scheda.Allegati) > 0 {
 		out["allegati"] = scheda.Allegati
+	}
+	if opts.conTesto {
+		if scheda.Testo != "" {
+			out["testo"] = scheda.Testo
+		} else {
+			// Il campo non esce vuoto: `testo: ""` si legge come «la seduta non
+			// ha detto niente». Esce invece la ragione, che è una proprietà
+			// della fonte e non della richiesta.
+			nota += " La versione testuale di questa seduta il portale non la pubblica (il 2026-09-12 arrivava fino alla seduta 232 del 25.02.2026, e la frontiera si muove): resta il PDF."
+		}
 	}
 	if scheda.PDFURL == "" {
 		out["nota"] = nota + " Questa volta però la scheda non ha restituito l'allegato: apri `url` a mano."
@@ -1067,11 +1077,24 @@ func runGet(cmd *cobra.Command, flags *rootFlags, archiveSlug string, legisl, nu
 	return runGetExtra(cmd, flags, archiveSlug, legisl, numero, nil)
 }
 
+// getOpts raccoglie le scelte che valgono per un solo archivio, così la firma
+// comune di `get` non cresce di un parametro per ogni caso particolare.
+type getOpts struct {
+	// conTesto chiede la versione testuale della seduta, che la scheda /bd/
+	// porta ma che non esce per default: sono decine di migliaia di caratteri,
+	// e chi apre una scheda per sapere chi ha parlato non li vuole addosso.
+	conTesto bool
+}
+
 // runGetExtra is runGet with additional pinning params (e.g. --anno) so callers
 // can disambiguate records that share legisl+numero (leggi reuse a number per
 // year). The extra keys are translated through the archive FieldMap like any
 // other criterion.
 func runGetExtra(cmd *cobra.Command, flags *rootFlags, archiveSlug string, legisl, numero int, extra map[string]string) error {
+	return runGetOpts(cmd, flags, archiveSlug, legisl, numero, extra, getOpts{})
+}
+
+func runGetOpts(cmd *cobra.Command, flags *rootFlags, archiveSlug string, legisl, numero int, extra map[string]string, opts getOpts) error {
 	arc := icaro.BySlug(archiveSlug)
 	if arc == nil {
 		return fmt.Errorf("unknown archive slug: %q", archiveSlug)
@@ -1114,7 +1137,7 @@ func runGetExtra(cmd *cobra.Command, flags *rootFlags, archiveSlug string, legis
 	// quindi il ramo Icaro resta per i pochi casi in cui /bd/ non ha il record.
 	var bdErr error
 	if icaro.IsBDArchive(arc.Slug) {
-		out, err := bdScheda(ctx, c, *arc, params, legisl, numero)
+		out, err := bdScheda(ctx, c, *arc, params, legisl, numero, opts)
 		if err == nil && out != nil {
 			// Anche su stderr, non solo nel campo `nota`: la ricetta
 			// documentata è `resoconti get ... --select pdf_url`, e --select
@@ -1198,6 +1221,12 @@ func runGetExtra(cmd *cobra.Command, flags *rootFlags, archiveSlug string, legis
 	// quello dopo, senza che si capisca quale dei due si sta leggendo.
 	if icaro.IsBDArchive(arc.Slug) {
 		nota = notaRamoIcaro(bdErr)
+		if opts.conTesto {
+			// Il flag sta sul comando, quindi ci si arriva anche qui. Tacere
+			// lascerebbe credere che la seduta non abbia testo, mentre è questo
+			// ramo a non averne: la versione testuale vive sulla scheda /bd/.
+			nota += " --con-testo non ha niente da aggiungere su questo percorso: la versione testuale sta sulla scheda /bd/, che qui non ha risposto."
+		}
 		fmt.Fprintln(os.Stderr, "hint: "+nota)
 	}
 	if len(recs) > 1 && unDocPerNumero(arc.Slug) {

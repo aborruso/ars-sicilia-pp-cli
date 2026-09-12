@@ -1,6 +1,9 @@
 package icaroclient
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // Una scheda ridotta ai blocchi che parseScheda legge, con dentro i casi veri
 // che le sedute hanno mostrato: un gruppo con le parentesi annidate (leg. XVI),
@@ -31,6 +34,12 @@ const schedaFixture = `<html><body>
   &bull; Savarino Giuseppa.
  </p></div></div>
 <a href="/bd/resoconti/file/17_2020_07_23_208_D.pdf?id=6d0da3a8">PDF</a>
+<div class="tab"><div class="testo_gestionale"><div class="overflow">
+<pre id="textContent">
+   Presidenza del vicepresidente Foti
+
+   La seduta &egrave; aperta alle ore 16.23
+</pre></div></div></div>
 </body></html>`
 
 func TestParseSchedaLeggeIBlocchi(t *testing.T) {
@@ -73,6 +82,13 @@ func TestParseSchedaLeggeIBlocchi(t *testing.T) {
 
 	// L'allegato arriva relativo e con spazi: esce assoluto e percent-encodato,
 	// altrimenti non si apre da nessuna parte.
+	// La versione testuale sta in un <pre> suo: si legge da lì, non dal testo
+	// della pagina, che porterebbe dentro menu e blocchi descrittivi.
+	if !strings.Contains(d.Testo, "La seduta è aperta alle ore 16.23") ||
+		strings.Contains(d.Testo, "Ordine del giorno") {
+		t.Errorf("testo letto male: %q", d.Testo)
+	}
+
 	if len(d.Allegati) != 1 {
 		t.Fatalf("allegati = %+v, voluta 1 voce", d.Allegati)
 	}
@@ -92,5 +108,10 @@ func TestParseSchedaSenzaBlocchiTieneIlPDF(t *testing.T) {
 	}
 	if len(d.Oratori) != 0 || len(d.Presidenza) != 0 || len(d.ODG) != 0 || len(d.Allegati) != 0 {
 		t.Errorf("blocchi assenti devono restare vuoti: %+v", d)
+	}
+	// Oltre la frontiera della versione testuale la scheda ha solo il PDF: il
+	// campo resta vuoto, e sta al chiamante dirne il motivo.
+	if d.Testo != "" {
+		t.Errorf("testo = %q, voluto vuoto su una scheda senza <pre>", d.Testo)
 	}
 }

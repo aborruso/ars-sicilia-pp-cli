@@ -1100,6 +1100,17 @@ type SchedaDettaglio struct {
 	Oratori    []SchedaPersona
 	ODG        []SchedaLink
 	Allegati   []SchedaLink
+	// Testo è la versione testuale della seduta, che il portale rende in
+	// <pre id="textContent"> sotto la scheda: il resoconto stenografico intero,
+	// 66.975 caratteri sulla seduta 17/208, cioè un terzo di quello che si
+	// estrarrebbe dal PDF e senza scaricarlo.
+	//
+	// Non c'è su tutte le sedute. Misurato il 2026-09-12: c'è sulla 13/1 del
+	// 2001 e arriva fino alla 232 del 25.02.2026, oltre la quale la scheda
+	// porta solo il PDF. La frontiera si muove col portale e NON è la
+	// distinzione provvisorio/definitivo - la 232 è provvisoria e il testo ce
+	// l'ha - quindi si guarda se c'è, non si deduce da altro.
+	Testo string
 }
 
 // reOratore separa «Cognome Nome (Gruppo).» nelle sue due parti. Il nome è quello
@@ -1171,6 +1182,15 @@ func parseScheda(body, baseURL string) *SchedaDettaglio {
 		case "Allegati al resoconto":
 			out.Allegati = append(out.Allegati, collegamenti(blocco, baseURL)...)
 		}
+	})
+	// La versione testuale sta fuori dai blocchi descrittivi, in un <pre> con
+	// un id suo: si legge da lì e non dal testo della pagina, che porterebbe
+	// dentro menu, intestazioni e i blocchi stessi.
+	walk(root, func(n *html.Node) {
+		if out.Testo != "" || n.Type != html.ElementNode || n.Data != "pre" || attr(n, "id") != "textContent" {
+			return
+		}
+		out.Testo = strings.TrimSpace(textContent(n))
 	})
 	// Il PDF si sceglie DOPO i blocchi, saltando gli allegati. Gli allegati
 	// stanno sotto lo stesso path `/bd/<archivio>/file/` del resoconto e hanno
