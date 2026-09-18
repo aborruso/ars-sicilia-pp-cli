@@ -156,7 +156,7 @@ func TestLatenzaHintDichiaraSoloIFiltriMisurati(t *testing.T) {
 	conCommissione := latenzaHint(nil, "sommari", map[string]string{
 		"data": "2026-09-16", "commissione": "QUARTA", "legisl": "18",
 	}, now, m)
-	if !strings.Contains(conCommissione, "commissione QUARTA") || !strings.Contains(conCommissione, "legisl 18") {
+	if !strings.Contains(conCommissione, "la commissione QUARTA") || !strings.Contains(conCommissione, "la legislatura 18") {
 		t.Errorf("i filtri misurati vanno nominati: %q", conCommissione)
 	}
 

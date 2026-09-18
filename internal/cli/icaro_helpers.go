@@ -453,10 +453,17 @@ func archivioMisurabile(slug string, anno int) bool {
 // che dichiara una misura diversa da quella fatta - e ricomparso nella prosa
 // invece che nel numero.
 func clausolaSonda(params map[string]string) string {
+	// I nomi dei flag non si scrivono come sono: gli altri avvisi di questa CLI
+	// sono frasi italiane, e «per legisl 18» stonerebbe in mezzo a loro.
+	etichette := map[string]string{
+		"commissione": "la commissione",
+		"codcom":      "la commissione",
+		"legisl":      "la legislatura",
+	}
 	var parti []string
 	for _, k := range filtriStrutturaliLatenza {
 		if v := strings.TrimSpace(params[k]); v != "" {
-			parti = append(parti, k+" "+v)
+			parti = append(parti, etichette[k]+" "+v)
 		}
 	}
 	if len(parti) == 0 {
