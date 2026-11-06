@@ -112,7 +112,7 @@ func rateLimitErr(err error) error { return &cliError{code: 7, err: err} }
 //	        return cmd.Help()
 //	    }
 //	    if dryRunOK(flags) {
-//	        return nil
+//	        return emitDryRunAzione(cmd)
 //	    }
 //	    // ... real work ...
 //	}
@@ -120,6 +120,24 @@ func rateLimitErr(err error) error { return &cliError{code: 7, err: err} }
 // See SKILL.md "Phase 3: Build The GOAT" for the full pattern.
 func dryRunOK(flags *rootFlags) bool {
 	return flags != nil && flags.dryRun
+}
+
+// dryRunAction nomina il comando nell'anteprima: il contratto di --dry-run --json
+// vuole `dry_run: true` e un `action` non vuoto, e il collaudo live della press
+// boccia chi non li dà.
+func dryRunAction(cmd *cobra.Command) string {
+	return strings.TrimPrefix(cmd.CommandPath(), cmd.Root().Name()+" ")
+}
+
+// emitDryRunAzione è l'anteprima dei comandi che non hanno una richiesta da
+// mostrare. Uscire muti non si distingue da un guasto: zero byte non sono un
+// documento, e `--json` promette un documento.
+func emitDryRunAzione(cmd *cobra.Command) error {
+	return writeJSON(cmd.OutOrStdout(), map[string]any{
+		"dry_run": true,
+		"action":  dryRunAction(cmd),
+		"note":    "anteprima: il comando non è stato eseguito",
+	})
 }
 
 // parentNoSubcommandRunE returns a RunE that handles parents invoked without a

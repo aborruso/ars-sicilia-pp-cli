@@ -1999,7 +1999,7 @@ func dryRunTargetBySlug(slug string, params map[string]string) (map[string]any, 
 // emitDryRunRequests stampa l'anteprima dei comandi che interrogano più di un
 // archivio: una riga per richiesta, nell'ordine in cui partirebbero.
 func emitDryRunRequests(cmd *cobra.Command, requests []map[string]any, note string) error {
-	out := map[string]any{"dry_run": true, "requests": requests}
+	out := map[string]any{"dry_run": true, "action": dryRunAction(cmd), "requests": requests}
 	if note != "" {
 		out["note"] = note
 	}
@@ -2025,6 +2025,7 @@ func emitDryRun(cmd *cobra.Command, arc icaro.Archive, p cercaParams) error {
 		return err
 	}
 	out["dry_run"] = true
+	out["action"] = dryRunAction(cmd)
 	return writeJSON(cmd.OutOrStdout(), out)
 }
 
