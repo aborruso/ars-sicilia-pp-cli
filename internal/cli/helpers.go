@@ -831,7 +831,8 @@ func unknownSelectNames(data json.RawMessage, fields string) []string {
 // unite di tutti gli elementi se è una lista, le proprie se è un oggetto. Su
 // un oggetto aggiunge anche le chiavi delle righe di ogni array figlio,
 // perché su un envelope (`{"items":[...]}`) filterFieldsRec applica il
-// selettore là dentro. L'insieme è deliberatamente ADDITIVO e mai
+// selettore là dentro, a ogni profondità (`sezioni[].risultati[]` di
+// `commissione dossier`). L'insieme è deliberatamente ADDITIVO e mai
 // sostitutivo: serve a decidere se tacere, quindi un nome di troppo fa solo
 // perdere un avviso, mentre un nome mancante produrrebbe un avviso falso su
 // un campo che invece esce.
@@ -858,13 +859,15 @@ func topLevelKeys(data json.RawMessage) []string {
 	}
 	for _, v := range obj {
 		var inner []json.RawMessage
-		if json.Unmarshal(v, &inner) != nil || len(inner) == 0 {
+		if json.Unmarshal(v, &inner) != nil {
 			continue
 		}
-		for _, k := range unionObjectKeys(inner) {
-			if !seen[k] {
-				seen[k] = true
-				keys = append(keys, k)
+		for _, el := range inner {
+			for _, k := range topLevelKeys(el) {
+				if !seen[k] {
+					seen[k] = true
+					keys = append(keys, k)
+				}
 			}
 		}
 	}
@@ -1137,8 +1140,11 @@ func printCSV(w io.Writer, data json.RawMessage) error {
 		// Payload che avvolge la lista in un oggetto: i comandi aggregati
 		// finivano tutti qui e uscivano in JSON senza dire che il formato
 		// chiesto non era arrivato.
-		if righe := righeDaOggetto(data); len(righe) > 0 {
+		if righe, vuote := righeDaOggetto(data); len(righe) > 0 {
 			items = righe
+			for _, avviso := range avvisiSezioniVuote(vuote) {
+				fmt.Fprintln(os.Stderr, avviso)
+			}
 		} else {
 			fmt.Fprintln(w, string(data))
 			fmt.Fprintln(os.Stderr, "hint: --csv: questa risposta non ha una lista di righe da mettere in tabella, l'output è JSON.")
