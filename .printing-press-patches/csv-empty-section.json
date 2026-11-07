@@ -13,5 +13,5 @@
     "SKILL.md",
     "README.md"
   ],
-  "validated_outcome": "Live: `novita --since 7d --csv` gives 25 rows plus 9 stderr notes and no `map[`; `commissione dossier Statuto --legisl 15 --csv` gives 6 rows plus 1 note. No `map[` from the row-producing commands in the sweep except `which`, which has a nested field of its own."
+  "validated_outcome": "Live: `novita --since 7d --csv` gives 25 rows plus 9 stderr notes and no `map[`; `commissione dossier Statuto --legisl 15 --csv` gives 6 rows plus 1 note."
 }

@@ -115,3 +115,16 @@ func TestCSVArrayInRadiceNonCambia(t *testing.T) {
 		t.Errorf("output = %q", got)
 	}
 }
+
+// Un oggetto o una lista in una cella escono in JSON, non come `map[...]`.
+func TestCSVCellaAnnidataInJSON(t *testing.T) {
+	var buf bytes.Buffer
+	if err := printCSV(&buf, json.RawMessage(`[{"entry":{"command":"ddl"},"score":3,"tag":["a"]}]`)); err != nil {
+		t.Fatal(err)
+	}
+	got := strings.TrimSpace(buf.String())
+	want := "entry,score,tag\n\"{\"\"command\"\":\"\"ddl\"\"}\",3,\"[\"\"a\"\"]\""
+	if got != want {
+		t.Fatalf("csv = %q, want %q", got, want)
+	}
+}

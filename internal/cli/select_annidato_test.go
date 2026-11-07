@@ -90,3 +90,38 @@ func TestTopLevelKeysNonScendeNegliOggetti(t *testing.T) {
 		t.Fatalf("got %v, want [data]", got)
 	}
 }
+
+// `variante` sta in un array dentro un oggetto: l'avviso deve dare il percorso,
+// e quel percorso deve funzionare.
+func TestDoveVivonoAttraversaGliArray(t *testing.T) {
+	data := json.RawMessage(`{"numero":"1","stralcio":{"di":[{"numero":1030,"variante":"A"}]},"fields":{"Data":"x"}}`)
+	got := doveVivono(data, []string{"variante"})
+	if strings.Join(got, ",") != "stralcio.di.variante" {
+		t.Fatalf("doveVivono = %v", got)
+	}
+	if out := string(filterFields(data, got[0])); !strings.Contains(out, `"variante":"A"`) {
+		t.Fatalf("il percorso indicato non funziona: %s", out)
+	}
+}
+
+func TestAvvisoElencoDiSezione(t *testing.T) {
+	data := json.RawMessage(`{"archivi":[{"archivio":"ddl","nuovi":[{"archivio":"ddl","numero":"1"},{"archivio":"ddl","numero":"2"}]},{"archivio":"odg","nuovi":[]}]}`)
+	msg := avvisoArrayScartato(data, filterFields(data, "archivio"), "archivio")
+	selettore := "archivi.archivio,archivi.nuovi.archivio"
+	if !strings.Contains(msg, "archivi.nuovi (2 righe)") || !strings.Contains(msg, selettore) {
+		t.Fatalf("avviso = %q", msg)
+	}
+	out := string(filterFields(data, selettore))
+	if !strings.Contains(out, `"nuovi":[{"archivio":"ddl"},{"archivio":"ddl"}]`) {
+		t.Fatalf("il selettore proposto non apre l'elenco: %s", out)
+	}
+	// `tipo` non vive nelle righe: nessuno ha perso nulla di ciò che ha chiesto.
+	dossier := json.RawMessage(dossierForma)
+	if msg := avvisoArrayScartato(dossier, filterFields(dossier, "tipo"), "tipo"); msg != "" {
+		t.Fatalf("avviso non dovuto: %q", msg)
+	}
+	// Se l'elenco esce, non si avvisa.
+	if msg := avvisoArrayScartato(dossier, filterFields(dossier, "tipo,titolo"), "tipo,titolo"); msg != "" {
+		t.Fatalf("avviso non dovuto: %q", msg)
+	}
+}
