@@ -382,7 +382,9 @@ Quando `ddl cerca` esce troncato su una ricerca a testo libero, l'hint nomina qu
 
 Sugli archivi Icaro — tutti tranne `resoconti`, `sommari` e `convocazioni` — `doc_id` e `url` **non identificano il documento**: `icaDocId` è la posizione nella short list della sessione corrente, quindi con un'altra query lo stesso valore apre un altro atto, e fuori sessione l'URL risponde 302. Non citarli e non salvarli.
 
-`get` restituisce anche `docno` — il numero di documento interno del portale, stabile — e `permalink`, che riapre quel documento in una sessione nuova. Sono quelli da conservare in una nota o in un articolo. `ddl iter` dà lo stesso `permalink` nella radice del report, accanto a `titolo`; `legge cronologia` no.
+`get` restituisce anche `docno` — il numero di documento interno del portale, stabile — e `permalink`, che riapre quel documento in una sessione nuova. Sono quelli da conservare in una nota o in un articolo. `ddl iter` dà lo stesso `permalink` nella radice del report, accanto a `titolo`.
+
+Le leggi fanno eccezione: la loro scheda non porta il `docno`, quindi `leggi get` non dà né `docno` né `permalink`. Il link da citare lo dà `legge cronologia`, nella radice: è la ricerca per legislatura, numero e anno, e apre l'elenco degli articoli di quella legge. L'evento `ddl_originario` porta il `permalink` del ddl d'origine.
 
 ```bash
 ars-sicilia-pp-cli ddl get 18 6030 --agent --select docno,permalink
