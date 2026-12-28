@@ -128,7 +128,7 @@ ars-sicilia-pp-cli resoconti get 17 207 --con-testo --agent --select testo | jq 
 
 ## Dati locali
 
-Quasi tutto è in diretta. Il `sync` serve solo a `search` (una parola in tutti gli archivi), `ddl drift` (ddl che si sono mossi) e `analytics --group-by cofirmatari` (chi firma insieme a chi). Gli ultimi due vogliono `--deep`.
+Quasi tutto è in diretta. Il `sync` serve solo a `search` (una parola in tutti gli archivi, ma solo in titolo e descrizione: per il testo degli atti usa `cerca --testo` in diretta), `ddl drift` (ddl che si sono mossi) e `analytics --group-by cofirmatari` (chi firma insieme a chi). Gli ultimi due vogliono `--deep`.
 
 ```bash
 ars-sicilia-pp-cli sync --resources ddl --legisl 18 --max-pages 0 --deep

@@ -36,14 +36,22 @@ Questo strumento fa le ricerche sul sito dell'ARS al posto tuo. Gli chiedi una c
 - vedere cosa ha fatto un deputato, chi sta in un gruppo, cosa ha in mano una commissione;
 - sapere cosa è uscito di nuovo negli ultimi giorni.
 
+Per esempio puoi chiedere subito:
+
+- «A che punto è il disegno di legge 1153?»
+- «Quali interrogazioni di questa legislatura parlano di termovalorizzatori?»
+- «Da quale disegno di legge nasce la legge regionale 26 del 2025?»
+- «Cosa ha presentato quest'anno il deputato Cracolici?»
+
 **Per qualche domanda serve prima una copia sul tuo computer.** Alcune domande riguardano molti atti insieme, e chiederli al portale uno per uno sarebbe troppo lento. Per queste si scarica prima una copia degli atti, con il comando `sync`:
 
-| Vuoi... | Ti serve la copia? |
-|---|---|
-| cercare o leggere un atto | no |
-| cercare una parola in tutti gli archivi insieme (`search`) | sì |
-| sapere quali deputati firmano spesso insieme (`analytics --group-by cofirmatari`) | sì, con `--deep` |
-| vedere quali disegni di legge si sono mossi da una volta all'altra (`ddl drift`) | sì, con `--deep`, in due momenti diversi |
+| Domanda | Cosa scaricare prima | Comando |
+|---|---|---|
+| «In quali atti, di qualunque tipo, si parla di rifiuti nel titolo o nella descrizione?» | la copia | `search` |
+| «Quali deputati firmano più spesso insieme?» | la copia con `--deep` | `analytics --type ddl --group-by cofirmatari` |
+| «Quali disegni di legge si sono mossi dall'ultima volta?» | la copia con `--deep`, in due momenti diversi | `ddl drift` |
+
+Mentre la copia si scarica puoi già fare tutte le altre domande: leggono il portale, non la copia.
 
 Per scaricare leggi e disegni di legge della legislatura in corso, la XVIII:
 
@@ -51,8 +59,11 @@ Per scaricare leggi e disegni di legge della legislatura in corso, la XVIII:
 ars-sicilia-pp-cli sync --resources leggi,ddl --legisl 18 --max-pages 0
 ```
 
-**Quattro cose utili da sapere sulla copia:**
+Per cercare anche in altri archivi, aggiungili dopo `--resources`, separati da virgole: per esempio `leggi,ddl,interrogazioni,mozioni`.
 
+**Cinque cose utili da sapere sulla copia:**
+
+- **Non contiene il testo degli atti**, ma una scheda breve per ognuno: numero, data, titolo, una descrizione e il link. Per cercare una parola dentro i testi usa la ricerca sul portale, per esempio `ddl cerca --testo rifiuti --legisl 18`, che non ha bisogno della copia.
 - **Non si aggiorna da sola.** È una fotografia del giorno in cui l'hai fatta. Per aggiornarla ripeti lo stesso comando: i dati nuovi si aggiungono, quelli cambiati si correggono.
 - **Contiene solo ciò che hai scaricato.** Se `search` non trova un atto, può essere che manchi dalla copia. Prima di concludere che non esiste, cercalo sul portale con il comando del suo archivio, per esempio `ddl cerca`.
 - **Indica sempre la legislatura**, con `--legisl 18`. Senza, scarica tutto dal 1947 e ci vuole molto di più.
