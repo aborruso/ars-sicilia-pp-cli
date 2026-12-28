@@ -1,6 +1,6 @@
 {
   "dir": "/home/aborruso/printing-press/library/ars-sicilia",
-  "binary": "/tmp/ars-sicilia-pp-cli-dogfood-4207641978",
+  "binary": "/tmp/ars-sicilia-pp-cli-dogfood-1534672642",
   "level": "full",
   "verdict": "PASS",
   "matrix_size": 168,
@@ -523,7 +523,7 @@
         "--json"
       ],
       "status": "pass",
-      "output_sample": "{\n  \"generated_at\": \"2026-12-28T09:58:53Z\",\n  \"mossi\": [],\n  \"note\": \"Nessuno stato iter nello store: `ddl drift` confronta il campo iter, popolato solo da `ars-sicilia-pp-cli sync --resources ddl --deep`. Esegui due deep-sync a distanza di tempo per rilevare i movimenti.\",\n  \"nuovi\": [],\n  \"window\": \"7d\"\n}\n"
+      "output_sample": "{\n  \"generated_at\": \"2026-12-28T10:14:12Z\",\n  \"mossi\": [],\n  \"note\": \"Nessuno stato iter nello store: `ddl drift` confronta il campo iter, popolato solo da `ars-sicilia-pp-cli sync --resources ddl --deep`. Esegui due deep-sync a distanza di tempo per rilevare i movimenti.\",\n  \"nuovi\": [],\n  \"window\": \"7d\"\n}\n"
     },
     {
       "command": "ddl drift",
@@ -536,7 +536,7 @@
         "--json"
       ],
       "status": "pass",
-      "output_sample": "{\n  \"generated_at\": \"2026-12-28T09:58:53Z\",\n  \"mossi\": [],\n  \"note\": \"Nessuno stato iter nello store: `ddl drift` confronta il campo iter, popolato solo da `ars-sicilia-pp-cli sync --resources ddl --deep`. Esegui due deep-sync a distanza di tempo per rilevare i movimenti.\",\n  \"nuovi\": [],\n  \"window\": \"7d\"\n}\n"
+      "output_sample": "{\n  \"generated_at\": \"2026-12-28T10:14:12Z\",\n  \"mossi\": [],\n  \"note\": \"Nessuno stato iter nello store: `ddl drift` confronta il campo iter, popolato solo da `ars-sicilia-pp-cli sync --resources ddl --deep`. Esegui due deep-sync a distanza di tempo per rilevare i movimenti.\",\n  \"nuovi\": [],\n  \"window\": \"7d\"\n}\n"
     },
     {
       "command": "ddl drift",
@@ -2736,5 +2736,5 @@
       "output_sample": "{}\n"
     }
   ],
-  "ran_at": "2026-12-28T09:57:53.88949815Z"
+  "ran_at": "2026-12-28T10:13:13.31898516Z"
 }
