@@ -163,11 +163,13 @@ func runSyncAll(cmd *cobra.Command, flags *rootFlags, dbPath string, maxPages in
 }
 
 // ddlSalvati legge dallo store i ddl sotto quella chiave, nuda o con la data in
-// coda.
+// coda. È un intervallo e non un LIKE perché così usa l'indice: si chiama per ogni
+// ddl scaricato. Il punto è il carattere che segue il trattino e precede le cifre,
+// quindi prende 18-1145 e 18-1145-2026-06-03 ma non 18-11450.
 func ddlSalvati(ctx context.Context, db *store.Store, base string) []ddlSalvato {
 	rows, err := db.DB().QueryContext(ctx,
 		`SELECT id, COALESCE(json_extract(data, '$.title'), ''), COALESCE(json_extract(data, '$.data'), '')
-		 FROM resources WHERE resource_type = 'ddl' AND (id = ? OR id LIKE ? || '-____-__-__') ORDER BY id`, base, base)
+		 FROM resources WHERE resource_type = 'ddl' AND id >= ? AND id < ? ORDER BY id`, base, base+".")
 	if err != nil {
 		return nil
 	}
