@@ -1,0 +1,47 @@
+// Copyright 2026 aborruso. Licensed under Apache-2.0. See LICENSE.
+
+package cli
+
+import (
+	"strconv"
+	"strings"
+
+	icaro "ars-sicilia-pp-cli/internal/icaroclient"
+)
+
+// permalinkRiga dà il link che riapre in una sessione nuova l'atto di una riga
+// di ricerca. `url` vale solo nella sessione che lo ha prodotto e la riga non
+// porta il `docno`, quindi il link è la ricerca che individua l'atto:
+// legislatura e numero, più l'anno per le leggi (il numero riparte ogni anno) e
+// la data per le risoluzioni (riparte in ogni commissione). Si compone dai campi
+// già letti, senza richieste. Torna "" quando la riga non basta a individuarlo:
+// nessun link è meglio di uno che apre altro.
+func permalinkRiga(arc icaro.Archive, r icaro.Record) string {
+	if icaro.IsBDArchive(arc.Slug) || arc.FieldMap["numero"] == "" {
+		return "" // /bd/ ha già url stabili; biblioteca non ha un numero
+	}
+	params := map[string]string{
+		"legisl": strings.TrimSpace(r.Fields["Legisl."]),
+		"numero": strings.TrimSpace(r.Fields["Numero"]),
+	}
+	iso := dataISO(r.Fields["Data"])
+	switch arc.Slug {
+	case "leggi":
+		params["numero"] = numeroDaAtto(r.Fields["Atto"])
+		if len(iso) != 10 {
+			return ""
+		}
+		params["anno"] = iso[:4]
+	case "risoluzioni":
+		if len(iso) != 10 {
+			return ""
+		}
+		params["data"] = strings.ReplaceAll(iso[2:], "-", "")
+	}
+	for _, k := range []string{"legisl", "numero"} {
+		if _, err := strconv.Atoi(params[k]); err != nil {
+			return ""
+		}
+	}
+	return icaro.QueryURL(icaro.DefaultBaseURL, arc.ID, icaro.BuildQuery(arc, params, ""))
+}

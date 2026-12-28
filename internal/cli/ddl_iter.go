@@ -176,6 +176,7 @@ func runDdlIter(cmd *cobra.Command, flags *rootFlags, legisl, numero int) error 
 	}
 	report.Titolo = recs[0].Title
 	report.URL = recs[0].URL
+	report.Permalink = permalinkRiga(*arc, recs[0])
 	// Se il ddl è uno stralcio, dirlo prima della cronologia: l'iter di uno
 	// stralcio comincia a metà storia, e senza il rimando al ddl base si legge
 	// come un atto nato dal nulla.
@@ -195,7 +196,9 @@ func runDdlIter(cmd *cobra.Command, flags *rootFlags, legisl, numero int) error 
 	// con fallback sul corpo del documento solo se quel campo manca. Vedi
 	// docIterEvents.
 	if doc, derr := c.GetDoc(ctx, *arc, recs[0].DocID); derr == nil {
-		report.Permalink = doc.Permalink
+		if doc.Permalink != "" {
+			report.Permalink = doc.Permalink // `docno`: apre quel documento, non le sue versioni
+		}
 		// La scheda porta "Riferimenti", più affidabile dell'excerpt della
 		// short-list (che il portale a volte restituisce vuoto).
 		if s := stralcioDaTesti(numero, doc.Fields["Riferimenti"]); s != nil {

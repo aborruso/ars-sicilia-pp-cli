@@ -116,6 +116,7 @@ type stralcioRow struct {
 	Titolo         string `json:"titolo,omitempty"`
 	BaseDichiarata bool   `json:"base_dichiarata"`
 	URL            string `json:"url,omitempty"`
+	Permalink      string `json:"permalink,omitempty"`
 }
 
 type stralciReport struct {
@@ -225,6 +226,7 @@ func runDdlStralci(cmd *cobra.Command, flags *rootFlags, legisl, numero int, suf
 			Titolo:         r.Title,
 			BaseDichiarata: dichiarata,
 			URL:            r.URL,
+			Permalink:      permalinkRiga(*arc, r),
 		})
 	}
 	// Data, poi numero: a parità di data il portale restituisce gli stralci in

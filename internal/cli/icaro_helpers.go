@@ -210,7 +210,7 @@ func runCerca(cmd *cobra.Command, flags *rootFlags, archiveSlug string, p cercaP
 		warnPertinenza(commHint)
 		warnPertinenza(sommHint)
 		warnPertinenza(latHint)
-		return emitEnvelope(cmd.OutOrStdout(), flatRecords(recs, firm), truncated, totaleCoerente(totale, len(recs)),
+		return emitEnvelope(cmd.OutOrStdout(), flatRecords(*arc, recs, firm), truncated, totaleCoerente(totale, len(recs)),
 			uniscoHint(truncatedHint(truncated, len(recs), totale, arc.Slug, maxPagesEsplicito), frHint, puntHint, spezzHint, pertHint, omonHint, commHint, sommHint, latHint), flags)
 	}
 	if err := emitRecords(cmd, flags, *arc, recs, firm); err != nil {
@@ -1600,6 +1600,11 @@ func runGetOpts(cmd *cobra.Command, flags *rootFlags, archiveSlug string, legisl
 			doc.Fields[k] = v
 		}
 	}
+	// Leggi e pareri non portano il `docno` nella scheda: senza, il link che
+	// riapre l'atto è quello della riga.
+	if doc.Permalink == "" {
+		doc.Permalink = permalinkRiga(*arc, recs[0])
+	}
 	if recs[0].Excerpt != "" && doc.Body == "" {
 		doc.Body = recs[0].Excerpt
 	}
@@ -2041,7 +2046,7 @@ func emitRecords(cmd *cobra.Command, flags *rootFlags, arc icaro.Archive, recs [
 		// printJSONFiltered (not the bare writeJSON) so --select/--compact
 		// behave the same as on generator-emitted commands — writeJSON
 		// always dumped the full array regardless of --select.
-		return printJSONFiltered(out, flatRecords(recs, firmatari), flags)
+		return printJSONFiltered(out, flatRecords(arc, recs, firmatari), flags)
 	}
 	if flags.csv {
 		return writeRecordsCSV(out, arc, recs, firmatari)
@@ -2094,7 +2099,7 @@ func titoloAlias(r icaro.Record) string {
 // {doc_id, title, titolo, excerpt, url, <fields...>}. Estratta da emitRecords
 // perché la serve anche il percorso --envelope, che deve filtrare i
 // risultati dentro la busta invece di stamparli direttamente.
-func flatRecords(recs []icaro.Record, firmatari map[int][]firmatario) []map[string]any {
+func flatRecords(arc icaro.Archive, recs []icaro.Record, firmatari map[int][]firmatario) []map[string]any {
 	flat := make([]map[string]any, 0, len(recs))
 	for _, r := range recs {
 		row := map[string]any{
@@ -2107,6 +2112,9 @@ func flatRecords(recs []icaro.Record, firmatari map[int][]firmatario) []map[stri
 		// credere che ogni record sia il documento #0. Meglio assente.
 		if r.DocID > 0 {
 			row["doc_id"] = r.DocID
+		}
+		if p := permalinkRiga(arc, r); p != "" {
+			row["permalink"] = p
 		}
 		for k, v := range r.Fields {
 			row[strings.ToLower(strings.TrimSuffix(k, "."))] = v
@@ -2157,6 +2165,12 @@ func writeRecordsCSV(out io.Writer, arc icaro.Archive, recs []icaro.Record, firm
 	if firmatari != nil {
 		hdr = append(hdr, "firmatari")
 	}
+	// In coda, così le colonne che c'erano restano al loro posto. Sugli archivi
+	// dove non esce mai la colonna sarebbe vuota: non si dichiara.
+	conPermalink := !icaro.IsBDArchive(arc.Slug) && arc.FieldMap["numero"] != ""
+	if conPermalink {
+		hdr = append(hdr, "permalink")
+	}
 	for i, h := range hdr {
 		if i > 0 {
 			fmt.Fprint(out, ",")
@@ -2182,6 +2196,9 @@ func writeRecordsCSV(out io.Writer, arc icaro.Archive, recs []icaro.Record, firm
 		}
 		if firmatari != nil {
 			row = append(row, firmatariLine(firmatari[r.DocID]))
+		}
+		if conPermalink {
+			row = append(row, permalinkRiga(arc, r))
 		}
 		for i, v := range row {
 			if i > 0 {

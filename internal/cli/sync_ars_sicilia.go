@@ -166,6 +166,9 @@ func flattenRecord(arc icaro.Archive, r icaro.Record) (id string, flat map[strin
 	if r.DocID > 0 {
 		flat["doc_id"] = r.DocID
 	}
+	if p := permalinkRiga(arc, r); p != "" {
+		flat["permalink"] = p
+	}
 	for k, v := range r.Fields {
 		flat[strings.ToLower(strings.TrimSuffix(k, "."))] = v
 	}

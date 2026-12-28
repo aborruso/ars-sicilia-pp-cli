@@ -378,13 +378,15 @@ ars-sicilia-pp-cli ddl iter 18 780 --agent
 
 Quando `ddl cerca` esce troncato su una ricerca a testo libero, l'hint nomina questa strada.
 
-### `docno` e `permalink`: l'unico URL che si può conservare
+### `permalink`: l'unico URL che si può conservare
 
 Sugli archivi Icaro — tutti tranne `resoconti`, `sommari` e `convocazioni` — `doc_id` e `url` **non identificano il documento**: `icaDocId` è la posizione nella short list della sessione corrente, quindi con un'altra query lo stesso valore apre un altro atto, e fuori sessione l'URL risponde 302. Non citarli e non salvarli.
 
-`get` restituisce anche `docno` — il numero di documento interno del portale, stabile — e `permalink`, che riapre quel documento in una sessione nuova. Sono quelli da conservare in una nota o in un articolo. `ddl iter` dà lo stesso `permalink` nella radice del report, accanto a `titolo`.
+**Da citare è `permalink`**, che riapre l'atto in una sessione nuova. Lo porta ogni atto: su `cerca` (JSON e CSV), `get`, `ddl stralci`, `ddl drift`, `deputato profilo`, `commissione dossier` e `novita`, e nella radice di `ddl iter` e `legge cronologia`, dove l'evento `ddl_originario` ha anche quello del ddl. Non costa richieste in più. Gli altri eventi dell'iter non lo ripetono: vale quello della radice.
 
-Le leggi fanno eccezione: la loro scheda non porta il `docno`, quindi `leggi get` non dà né `docno` né `permalink`. Il link da citare lo dà `legge cronologia`, nella radice: è la ricerca per legislatura, numero e anno, e apre l'elenco degli articoli di quella legge. L'evento `ddl_originario` porta il `permalink` del ddl d'origine.
+- Con `get`, `ddl iter` e `ddl_originario` il link usa il `docno`, il numero interno del portale, e apre quel documento.
+- Sulle righe di ricerca, e su `leggi get` e `pareri get`, dove il `docno` non c'è, è la ricerca per legislatura e numero, più l'anno per le leggi e la data per le risoluzioni. Una legge si apre quindi sull'elenco dei suoi articoli, e un ddl con più versioni le mostra tutte.
+- `biblioteca` non ha un numero d'atto e non dà `permalink`. Uno store sincronizzato prima di questa versione lo riceve al `sync` successivo.
 
 ```bash
 ars-sicilia-pp-cli ddl get 18 6030 --agent --select docno,permalink
