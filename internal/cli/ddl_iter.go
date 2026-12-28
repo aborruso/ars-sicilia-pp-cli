@@ -124,6 +124,11 @@ type iterReport struct {
 	// evento, ripetuta identica, e nella radice del report — dove uno la
 	// cerca — non c'era.
 	URL string `json:"url,omitempty"`
+	// Permalink riapre la scheda del ddl in una sessione nuova: URL qui sopra
+	// vale solo nella sessione che lo ha prodotto. Lo popola il solo `ddl iter`,
+	// che la scheda la apre comunque; `legge cronologia` non apre quella della
+	// legge.
+	Permalink string `json:"permalink,omitempty"`
 	// DdlOriginari sono i numeri dei disegni di legge da cui la legge nasce,
 	// popolati dalla sola `legge cronologia`. Il numero c'era già, ma dentro la
 	// frase `sede` dell'evento ddl_originario ("Disegno di legge n. 239"):
@@ -186,6 +191,7 @@ func runDdlIter(cmd *cobra.Command, flags *rootFlags, legisl, numero int) error 
 	// con fallback sul corpo del documento solo se quel campo manca. Vedi
 	// docIterEvents.
 	if doc, derr := c.GetDoc(ctx, *arc, recs[0].DocID); derr == nil {
+		report.Permalink = doc.Permalink
 		// La scheda porta "Riferimenti", più affidabile dell'excerpt della
 		// short-list (che il portale a volte restituisce vuoto).
 		if s := stralcioDaTesti(numero, doc.Fields["Riferimenti"]); s != nil {

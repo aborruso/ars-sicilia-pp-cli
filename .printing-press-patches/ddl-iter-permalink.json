@@ -1,0 +1,16 @@
+{
+  "schema_version": 2,
+  "id": "ddl-iter-permalink",
+  "applied_at": "2026-12-28",
+  "base_run_id": "20260528-181840",
+  "base_printing_press_version": "4.30.3",
+  "summary": "`ddl iter` returns the bill's stable `permalink` at the report root; README gains an agent quickstart that cites it, and the SKILL.md description is a complete sentence.",
+  "reason": "The `url` fields of `ddl iter` are session-scoped and open the portal's error page in a browser, so an agent asked for the source link handed out a dead one. The generated skill description was cut at the first punctuation mark of the headline.",
+  "files": [
+    "internal/cli/ddl_iter.go",
+    "internal/cli/ddl_iter_permalink_test.go",
+    "README.md",
+    "SKILL.md"
+  ],
+  "validated_outcome": "Live: `ddl iter` on 18/1153, 18/6030 and 17/290 returns a permalink and is otherwise identical to 2026.11.2; 18/6030 gives docno 9513, the same as `ddl get`. The 1153 and 290 permalinks open the right bill in a fresh session, while the 1153 `url` lands on error.jsp. No extra request: the detail page was already fetched."
+}
