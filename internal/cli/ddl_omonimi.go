@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"time"
 	"unicode"
 
 	icaro "ars-sicilia-pp-cli/internal/icaroclient"
@@ -68,6 +69,7 @@ func notaOmonimiDdl(recs []icaro.Record, aperto, legisl, numero, docNo int) stri
 	elenco := fmt.Sprintf("`ddl cerca --legisl %d --numero %d`", legisl, numero)
 	var altri []icaro.Record
 	distinti := []string{}
+	dataDistinto := ""
 	for i, r := range recs {
 		// Le righe prima di quella aperta sono state guardate, e non hanno iter.
 		if i == aperto || i < aperto || titoloSegnaposto(r.Title) {
@@ -76,12 +78,15 @@ func notaOmonimiDdl(recs []icaro.Record, aperto, legisl, numero, docNo int) stri
 		altri = append(altri, r)
 		if soloLettere(r.Title) != soloLettere(recs[aperto].Title) && !titoloSegnaposto(recs[aperto].Title) {
 			distinti = append(distinti, fmt.Sprintf("«%s» (%s)", r.Title, r.Fields["Data"]))
+			if dataDistinto == "" {
+				dataDistinto = dataISO(r.Fields["Data"])
+			}
 		}
 	}
 	switch {
 	case len(distinti) > 0:
-		return fmt.Sprintf("sotto il numero %d della legislatura %d il portale tiene atti distinti: %s è «%s» (%s), l'altro è %s. Il `permalink` di ciascuno è in %s.",
-			numero, legisl, questo, recs[aperto].Title, recs[aperto].Fields["Data"], strings.Join(distinti, ", "), elenco)
+		return fmt.Sprintf("sotto il numero %d della legislatura %d il portale tiene atti distinti: %s è «%s» (%s), l'altro è %s. Per aprirlo aggiungi `--data` con la sua data di presentazione, es. `--data %s`; si vedono tutti con %s.",
+			numero, legisl, questo, recs[aperto].Title, recs[aperto].Fields["Data"], strings.Join(distinti, ", "), dataDistinto, elenco)
 	case len(altri) == 0:
 		return fmt.Sprintf("sotto il numero %d della legislatura %d il portale tiene anche una scheda senza iter o senza titolo, scartata: %s è il documento con il contenuto. Si vedono tutti con %s.",
 			numero, legisl, questo, elenco)
@@ -110,4 +115,41 @@ func senzaSegnaposto(recs []icaro.Record) []icaro.Record {
 		out = append(out, r)
 	}
 	return out
+}
+
+// suffissiDistinti dà la coda da aggiungere alla chiave dello store quando sotto
+// lo stesso numero ci sono atti distinti: senza, ne resta uno solo. La chiave
+// nuda va all'ultimo della lista, il più vecchio: è quello che la teneva già,
+// perché vince chi scrive per ultimo, e un omonimo che arriva dopo non la sposta.
+func suffissiDistinti(recs []icaro.Record) map[int]string {
+	ultimo := map[string]string{}
+	for _, r := range recs {
+		ultimo[r.Fields["Legisl."]+"/"+r.Fields["Numero"]] = soloLettere(r.Title)
+	}
+	out := map[int]string{}
+	for i, r := range recs {
+		iso := dataISO(r.Fields["Data"])
+		if soloLettere(r.Title) != ultimo[r.Fields["Legisl."]+"/"+r.Fields["Numero"]] && iso != "" {
+			out[i] = "-" + iso
+		}
+	}
+	return out
+}
+
+// dataPresentazione legge il valore di --data e lo torna in ISO; "" se il flag
+// non c'è.
+func dataPresentazione(v string) (string, error) {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return "", nil
+	}
+	if _, err := time.Parse("2006-01-02", v); err == nil {
+		return v, nil
+	}
+	// Anche come la scrive il portale («3.06.26»): è quella che si copia
+	// dall'output.
+	if iso := dataISO(v); len(iso) == 10 {
+		return iso, nil
+	}
+	return "", usageErr(fmt.Errorf("--data %q non è una data valida: usa YYYY-MM-DD", v))
 }

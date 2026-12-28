@@ -98,3 +98,29 @@ func TestDdlIterApreLaSchedaConIter(t *testing.T) {
 		t.Errorf("aperta la scheda sbagliata: %s", out.String())
 	}
 }
+
+func TestSuffissiDistinti(t *testing.T) {
+	museo, registro := rigaDdl("Museo Alessi", "16.06.26"), rigaDdl("Registro operatori", "3.06.26")
+	if got := suffissiDistinti([]icaro.Record{museo, registro}); len(got) != 1 || got[0] != "-2026-06-16" {
+		t.Errorf("atti distinti: %v, atteso il suffisso sul solo più recente", got)
+	}
+	if got := suffissiDistinti([]icaro.Record{museo, rigaDdl("MUSEO Alessi.", "16.06.26")}); len(got) != 0 {
+		t.Errorf("due versioni tengono la stessa chiave, ottenuto %v", got)
+	}
+}
+
+func TestDataPresentazione(t *testing.T) {
+	for v, vuole := range map[string]string{"": "", "2026-06-03": "2026-06-03", "3.06.26": "2026-06-03"} {
+		if got, err := dataPresentazione(v); err != nil || got != vuole {
+			t.Errorf("%q: %q %v, atteso %q", v, got, err, vuole)
+		}
+	}
+	for _, v := range []string{"garbage", "2026-13-45", "2026"} {
+		if got, err := dataPresentazione(v); err == nil {
+			t.Errorf("%q accettata come %q", v, got)
+		}
+	}
+	if got := ddlIterSearchParams(18, 1145, "2026-06-03")["data"]; got != "260603" {
+		t.Errorf("data = %q, attesa 260603", got)
+	}
+}

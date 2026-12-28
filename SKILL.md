@@ -367,7 +367,7 @@ Un numero però non sempre aggancia **un** documento: il portale ne tiene di dis
 Sui ddl il secondo documento può essere anche altro, e la nota di `ddl get` e `ddl iter` dice quale caso è:
 
 - **una scheda vuota** («Documento n. 1», o senza titolo) accanto al ddl vero: la CLI la scarta e apre quello con l'iter (`ddl iter 18 1251`, la finanziaria 2027-2029);
-- **un atto distinto** con lo stesso numero (`18 1145`: il museo Alessi di Enna e il registro degli operatori in discipline bio-naturali). Per numero si apre solo il primo: controlla che il titolo sia quello che cerchi, e per l'altro usa il `permalink` della sua riga in `ddl cerca --legisl 18 --numero 1145`.
+- **un atto distinto** con lo stesso numero (`18 1145`: il museo Alessi di Enna e il registro degli operatori in discipline bio-naturali). Senza altro si apre il primo: controlla che il titolo sia quello che cerchi, e per l'altro aggiungi la data di presentazione, `ddl iter 18 1145 --data 2026-06-03` (vale anche per `ddl get`). Il ddl sul museo Alessi c'è anche come 1154: quel 1145 è probabilmente un refuso della fonte.
 
 ### Un atto senza numero, ma con la data di una seduta: passa dai sommari
 
@@ -467,10 +467,12 @@ Alle domande su ciò che il portale **non pubblica** risponde con il motivo, non
 ### Sync iniziale completo XVIII legislatura
 
 ```bash
-ars-sicilia-pp-cli sync --max-pages 0 --resources ddl,leggi,interrogazioni,mozioni,interpellanze,odg,risoluzioni,pareri,resoconti,convocazioni,sommari
+ars-sicilia-pp-cli sync --max-pages 0 --legisl 18 --resources ddl,leggi,interrogazioni,mozioni,interpellanze,odg,risoluzioni,pareri,resoconti,convocazioni,sommari
 ```
 
-Prima sincronizzazione di tutti gli archivi politici della XVIII legislatura — i dati restano in `~/.local/share/ars-sicilia-pp-cli/store.db`.
+Prima sincronizzazione di tutti gli archivi politici della XVIII legislatura — i dati restano in `~/.local/share/ars-sicilia-pp-cli/data.db`.
+
+Senza `--legisl` scarica l'archivio intero, dal 1947: 40.000 righe di legge, 30.000 interrogazioni. Fino alla 2026.12.1 senza `--legisl` ne arrivava solo una parte, in silenzio (273 pareri su 2.733): se uno store è stato riempito così, `search` e `analytics` danno risultati incompleti e il `sync` va rifatto.
 
 ### Iter completo di un DDL con output narrowing
 

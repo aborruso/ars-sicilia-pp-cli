@@ -26,6 +26,7 @@ import (
 )
 
 func newNovelDdlIterCmd(flags *rootFlags) *cobra.Command {
+	var flagData string
 	cmd := &cobra.Command{
 		Use:     "iter <legisl> <numero>",
 		Short:   "Ricostruisce la cronologia completa di un disegno di legge: presentazione, commissione, aula, eventuale legge.",
@@ -57,12 +58,17 @@ func newNovelDdlIterCmd(flags *rootFlags) *cobra.Command {
 				}
 				return errN
 			}
-			if dryRunOK(flags) {
-				return emitDdlIterDryRun(cmd, legisl, numero)
+			data, err := dataPresentazione(flagData)
+			if err != nil {
+				return err
 			}
-			return runDdlIter(cmd, flags, legisl, numero)
+			if dryRunOK(flags) {
+				return emitDdlIterDryRun(cmd, legisl, numero, data)
+			}
+			return runDdlIter(cmd, flags, legisl, numero, data)
 		},
 	}
+	cmd.Flags().StringVar(&flagData, "data", "", "Data di presentazione (YYYY-MM-DD), per scegliere fra atti distinti con lo stesso numero.")
 	return cmd
 }
 
@@ -145,7 +151,7 @@ type iterReport struct {
 	Note         string       `json:"note,omitempty"`
 }
 
-func runDdlIter(cmd *cobra.Command, flags *rootFlags, legisl, numero int) error {
+func runDdlIter(cmd *cobra.Command, flags *rootFlags, legisl, numero int, data string) error {
 	ctx := cmd.Context()
 	if ctx == nil {
 		ctx = context.Background()
@@ -164,7 +170,7 @@ func runDdlIter(cmd *cobra.Command, flags *rootFlags, legisl, numero int) error 
 		return emitIter(cmd, flags, report)
 	}
 	recs, err := c.Search(ctx, *arc, icaro.SearchOptions{
-		Params: ddlIterSearchParams(legisl, numero),
+		Params: ddlIterSearchParams(legisl, numero, data),
 		Limit:  maxOmonimi,
 	})
 	if err != nil {
@@ -172,6 +178,9 @@ func runDdlIter(cmd *cobra.Command, flags *rootFlags, legisl, numero int) error 
 	}
 	if len(recs) == 0 {
 		report.Note = fmt.Sprintf("DDL %d non trovato nell'archivio della legislatura %d. Verifica legisl e numero con `ars-sicilia-pp-cli ddl cerca`.", numero, legisl)
+		if data != "" {
+			report.Note = fmt.Sprintf("DDL %d con data di presentazione %s non trovato nell'archivio della legislatura %d. Le date sotto quel numero sono in `ars-sicilia-pp-cli ddl cerca --legisl %d --numero %d`.", numero, data, legisl, legisl, numero)
+		}
 		return emitIter(cmd, flags, report)
 	}
 	doc, aperto, derr := apriDdl(ctx, c, *arc, recs)
@@ -257,16 +266,20 @@ func runDdlIter(cmd *cobra.Command, flags *rootFlags, legisl, numero int) error 
 // a diagnostic as the rest of the CLI.
 // ddlIterSearchParams sono i parametri con cui si aggancia il ddl, in un posto
 // solo: anteprima e ricerca vera devono partire dagli stessi.
-func ddlIterSearchParams(legisl, numero int) map[string]string {
-	return map[string]string{"legisl": itoa(legisl), "numero": itoa(numero)}
+func ddlIterSearchParams(legisl, numero int, data string) map[string]string {
+	params := map[string]string{"legisl": itoa(legisl), "numero": itoa(numero)}
+	if data != "" {
+		params["data"] = aammgg(data)
+	}
+	return params
 }
 
-func emitDdlIterDryRun(cmd *cobra.Command, legisl, numero int) error {
+func emitDdlIterDryRun(cmd *cobra.Command, legisl, numero int, data string) error {
 	arc := icaro.BySlug("ddl")
 	if arc == nil {
 		return fmt.Errorf("archivio ddl non disponibile")
 	}
-	expr := icaro.BuildQuery(*arc, ddlIterSearchParams(legisl, numero), "")
+	expr := icaro.BuildQuery(*arc, ddlIterSearchParams(legisl, numero, data), "")
 	out := map[string]any{
 		"archive":     arc.Slug,
 		"archive_id":  arc.ID,

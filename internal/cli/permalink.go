@@ -36,13 +36,13 @@ func permalinkRiga(arc icaro.Archive, r icaro.Record) string {
 		// Il numero di norma basta, ma sotto alcuni il portale tiene atti
 		// distinti con date diverse (18/1145): dove c'è, la data li separa.
 		if len(iso) == 10 {
-			params["data"] = strings.ReplaceAll(iso[2:], "-", "")
+			params["data"] = aammgg(iso)
 		}
 	case "risoluzioni":
 		if len(iso) != 10 {
 			return ""
 		}
-		params["data"] = strings.ReplaceAll(iso[2:], "-", "")
+		params["data"] = aammgg(iso)
 	}
 	for _, k := range []string{"legisl", "numero"} {
 		if _, err := strconv.Atoi(params[k]); err != nil {
