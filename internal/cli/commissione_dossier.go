@@ -8,6 +8,7 @@ package cli
 import (
 	"context"
 	"fmt"
+	"os"
 	"strings"
 
 	icaro "ars-sicilia-pp-cli/internal/icaroclient"
@@ -168,6 +169,9 @@ type dossierReport struct {
 	Totale  map[string]int   `json:"totale,omitempty"`
 	Note    string           `json:"note,omitempty"`
 	Sezioni []dossierSection `json:"sezioni"`
+	// NonRaggiunti elenca le sezioni la cui ricerca è fallita, come in
+	// `deputato profilo`: senza, una sezione caduta e una vuota sono uguali.
+	NonRaggiunti []string `json:"non_raggiunti,omitempty"`
 }
 
 // emitCommissioneDossierDryRun elenca le quattro richieste del dossier invece
@@ -249,6 +253,8 @@ func runCommissioneDossier(cmd *cobra.Command, flags *rootFlags, arg string, leg
 		}
 		c, err := icaro.New(nil)
 		if err != nil {
+			report.NonRaggiunti = append(report.NonRaggiunti, label)
+			fmt.Fprintf(os.Stderr, "hint: la sezione %s non è arrivata (%v): manca, non è vuota. Riprova.\n", label, err)
 			return
 		}
 		if legisl > 0 {
@@ -262,6 +268,8 @@ func runCommissioneDossier(cmd *cobra.Command, flags *rootFlags, arg string, leg
 			Truncated: &truncated,
 		})
 		if err != nil {
+			report.NonRaggiunti = append(report.NonRaggiunti, label)
+			fmt.Fprintf(os.Stderr, "hint: la sezione %s non è arrivata (%v): manca, non è vuota. Riprova.\n", label, err)
 			return
 		}
 		s := dossierSection{Tipo: label, Archivio: arc.ID}
@@ -324,7 +332,7 @@ func runCommissioneDossier(cmd *cobra.Command, flags *rootFlags, arg string, leg
 	for _, label := range []string{"convocazioni", "sommari", "pareri"} {
 		matched += report.Conteggio[label]
 	}
-	if matched == 0 {
+	if matched == 0 && len(report.NonRaggiunti) == 0 {
 		if err := dossierNoMatchError(ctx, arg, legisl); err != nil {
 			return err
 		}
