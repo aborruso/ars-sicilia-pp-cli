@@ -13,7 +13,7 @@ import (
 // di ricerca. `url` vale solo nella sessione che lo ha prodotto e la riga non
 // porta il `docno`, quindi il link è la ricerca che individua l'atto:
 // legislatura e numero, più l'anno per le leggi (il numero riparte ogni anno) e
-// la data per le risoluzioni (riparte in ogni commissione). Si compone dai campi
+// la data per ddl e risoluzioni (lo stesso numero può coprire atti distinti). Si compone dai campi
 // già letti, senza richieste. Torna "" quando la riga non basta a individuarlo:
 // nessun link è meglio di uno che apre altro.
 func permalinkRiga(arc icaro.Archive, r icaro.Record) string {
@@ -32,6 +32,12 @@ func permalinkRiga(arc icaro.Archive, r icaro.Record) string {
 			return ""
 		}
 		params["anno"] = iso[:4]
+	case "ddl":
+		// Il numero di norma basta, ma sotto alcuni il portale tiene atti
+		// distinti con date diverse (18/1145): dove c'è, la data li separa.
+		if len(iso) == 10 {
+			params["data"] = strings.ReplaceAll(iso[2:], "-", "")
+		}
 	case "risoluzioni":
 		if len(iso) != 10 {
 			return ""

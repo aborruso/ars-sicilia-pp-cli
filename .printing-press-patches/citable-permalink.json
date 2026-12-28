@@ -24,5 +24,5 @@
     "README.md",
     "SKILL.md"
   ],
-  "validated_outcome": "Live: on 75 acts from 8 archives and legislatures 14, 17 and 18, the legislature-and-number query always returned the act searched for. Resolution 18/1 is 8 distinct acts, told apart by date. On 22 commands the output is identical to the previous build apart from `permalink`. No extra request."
+  "validated_outcome": "Live: on 75 acts from 8 archives and legislatures 14, 17 and 18, the legislature-and-number query always returned the act searched for. Resolution 18/1 is 8 distinct acts, told apart by date; bills carry the date too (22 of 22, legislatures 12, 16 and 18). On 22 commands the output is identical to the previous build apart from `permalink`. No extra request."
 }

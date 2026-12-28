@@ -87,6 +87,9 @@ func runSyncAll(cmd *cobra.Command, flags *rootFlags, dbPath string, maxPages in
 			continue
 		}
 
+		if arc.Slug == "ddl" {
+			recs = senzaSegnaposto(recs)
+		}
 		count := 0
 		for i, r := range recs {
 			id, flat := flattenRecord(arc, r)

@@ -142,6 +142,7 @@ func TestPermalinkRiga(t *testing.T) {
 		vuole          string
 	}{
 		{"ddl", "ddl", map[string]string{"Legisl.": "18", "Numero": "1153"}, base + "icaDB=221&icaQuery=%2818.LEGISL+E+1153.NUMDDL%29"},
+		{"ddl con data", "ddl", map[string]string{"Legisl.": "18", "Numero": "1145", "Data": "3.06.26"}, base + "icaDB=221&icaQuery=%28260603.DATPRE+E+18.LEGISL+E+1145.NUMDDL%29"},
 		{"parere", "pareri", map[string]string{"Legisl.": "18", "Numero": "176"}, base + "icaDB=226&icaQuery=%2818.LEGISL+E+176.NUMISC%29"},
 		{"legge con anno", "leggi", map[string]string{"Legisl.": "18", "Atto": "L.R. 26", "Data": "10.06.2025"}, base + "icaDB=201&icaQuery=%282025.LEGANN+E+18.LEGISL+E+26.LEGNUM%29"},
 		{"legge senza data", "leggi", map[string]string{"Legisl.": "18", "Atto": "L.R. 26"}, ""},

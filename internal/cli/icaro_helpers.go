@@ -987,10 +987,10 @@ func omonimiHint(recs []icaro.Record, slug string) string {
 	}
 	apri := ""
 	if g := comandoGet(slug); g != "" {
-		apri = fmt.Sprintf(" `%s` apre il primo e ne riporta il `docno`, che è l'identificatore stabile del documento.", g)
+		apri = fmt.Sprintf(" `%s` ne apre uno e ne riporta il `docno`, che è l'identificatore stabile del documento.", g)
 	}
 	return fmt.Sprintf(
-		"hint: %s con più di una riga (%s): il portale tiene documenti distinti sotto lo stesso numero — di norma versioni diverse della stessa pratica, non copie da scartare.%s",
+		"hint: %s con più di una riga (%s): il portale tiene documenti distinti sotto lo stesso numero — di norma versioni diverse della stessa pratica, a volte atti distinti o una scheda vuota accanto a quella vera: guarda titoli e date prima di scartarne una.%s",
 		plurale(len(doppi), "1 numero compare", "%d numeri compaiono"), strings.Join(doppi, ", "), apri)
 }
 
@@ -1367,6 +1367,7 @@ func bdScheda(ctx context.Context, c *icaro.Client, arc icaro.Archive, params ma
 	if opts.conTesto {
 		if scheda.Testo != "" {
 			out["testo"] = scheda.Testo
+			nota = "questo record è la scheda del backend /bd/, la fonte del documento per questo archivio: il testo integrale è nel campo `testo`, e il PDF è il documento ufficiale."
 		} else {
 			// Il campo non esce vuoto: `testo: ""` si legge come «la seduta non
 			// ha detto niente». Esce invece la ragione, che è una proprietà
@@ -1565,12 +1566,12 @@ func runGetOpts(cmd *cobra.Command, flags *rootFlags, archiveSlug string, legisl
 	}
 	recs, err := c.Search(ctx, *arc, icaro.SearchOptions{
 		Params: normalizeParams(*arc, params),
-		// Due e non uno: serve solo a sapere se il numero ne aggancia più d'uno,
+		// Più di uno: serve a sapere se il numero ne aggancia più d'uno,
 		// e non costa una richiesta in più (Limit taglia la pagina già
 		// scaricata). Con uno solo `get` sceglieva in silenzio la prima riga, e
 		// sul ddl 6030 — dove il portale tiene due documenti diversi sotto lo
 		// stesso numero — chi leggeva non sapeva nemmeno che ci fosse una scelta.
-		Limit: 2,
+		Limit: maxOmonimi,
 		// Il dettaglio (GetDoc) richiede il DocID Icaro; le righe /bd/ non lo
 		// hanno e la scheda /bd/ non è implementata. ForceIcaro tiene `get` sul
 		// flusso Icaro (trova i record nell'indice Icaro; not-found sui recenti).
@@ -1590,12 +1591,19 @@ func runGetOpts(cmd *cobra.Command, flags *rootFlags, archiveSlug string, legisl
 		// bugia peggiore che questa CLI possa dire.
 		return getMissingErr(arc.Slug, legisl, numero, bdErr)
 	}
-	doc, err := c.GetDoc(ctx, *arc, recs[0].DocID)
+	var doc icaro.Doc
+	aperto := 0
+	if arc.Slug == "ddl" {
+		doc, aperto, err = apriDdl(ctx, c, *arc, recs)
+	} else {
+		doc, err = c.GetDoc(ctx, *arc, recs[0].DocID)
+	}
 	if err != nil {
 		return err
 	}
+	rec := recs[aperto]
 	// Merge the short-list fields into the doc so callers see legisl, atto, etc.
-	for k, v := range recs[0].Fields {
+	for k, v := range rec.Fields {
 		if _, exists := doc.Fields[k]; !exists {
 			doc.Fields[k] = v
 		}
@@ -1603,10 +1611,10 @@ func runGetOpts(cmd *cobra.Command, flags *rootFlags, archiveSlug string, legisl
 	// Leggi e pareri non portano il `docno` nella scheda: senza, il link che
 	// riapre l'atto è quello della riga.
 	if doc.Permalink == "" {
-		doc.Permalink = permalinkRiga(*arc, recs[0])
+		doc.Permalink = permalinkRiga(*arc, rec)
 	}
-	if recs[0].Excerpt != "" && doc.Body == "" {
-		doc.Body = recs[0].Excerpt
+	if rec.Excerpt != "" && doc.Body == "" {
+		doc.Body = rec.Excerpt
 	}
 	// For every archive with signatories (same gate as --con-firmatari in
 	// runCerca: ddl, interrogazioni, interpellanze, mozioni, odg, risoluzioni
@@ -1624,7 +1632,7 @@ func runGetOpts(cmd *cobra.Command, flags *rootFlags, archiveSlug string, legisl
 	// invece di lasciarlo dentro una stringa (vedi ddl_stralci.go).
 	var stralcio *stralcioOut
 	if arc.Slug == "ddl" {
-		stralcio = stralcioDaTesti(numero, doc.Fields["Riferimenti"], recs[0].Excerpt)
+		stralcio = stralcioDaTesti(numero, doc.Fields["Riferimenti"], rec.Excerpt)
 	}
 	// Il numero aggancia più di un documento: si dice quale si è aperto invece
 	// di scegliere in silenzio. Su stderr oltre che nel campo, perché `get` non
@@ -1667,6 +1675,8 @@ func runGetOpts(cmd *cobra.Command, flags *rootFlags, archiveSlug string, legisl
 				multi += " (" + strings.Join(quale, ", ") + ")"
 			}
 			multi += fmt.Sprintf("; per aprire quello di una commissione aggiungi `--commissione` con l'ordinale (es. `%s get %d %d --commissione SECONDA`), l'elenco è `%s cerca --legisl %d --numero %d`.", arc.Slug, legisl, numero, arc.Slug, legisl, numero)
+		} else if arc.Slug == "ddl" {
+			multi = notaOmonimiDdl(recs, aperto, legisl, numero, doc.DocNo)
 		} else {
 			multi = fmt.Sprintf("il portale ha più di un documento per legisl=%d numero=%d — di norma versioni diverse della stessa pratica. Questo è il primo", legisl, numero)
 			if doc.DocNo > 0 {

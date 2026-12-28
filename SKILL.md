@@ -362,7 +362,12 @@ Passare il numero come testo libero aggancia invece **ogni documento che lo cita
 ars-sicilia-pp-cli mozioni cerca --legisl 18 --numero 143 --json
 ```
 
-Un numero però non sempre aggancia **un** documento: il portale ne tiene di distinti sotto lo stesso numero, di norma versioni diverse della stessa pratica. Sul ddl 6030 sono due — uno col testo del ddl e l'iter aggiornato, l'altro la sola scheda ferma a due settimane prima — identici in ogni campo della lista, titolo e data comprese. Quando succede, `cerca` e `get` lo dicono con un hint: `get` apre il primo e ne riporta il `docno`.
+Un numero però non sempre aggancia **un** documento: il portale ne tiene di distinti sotto lo stesso numero, di norma versioni diverse della stessa pratica. Sul ddl 6030 sono due — uno col testo del ddl e l'iter aggiornato, l'altro la sola scheda ferma a due settimane prima — identici in ogni campo della lista, titolo e data comprese. Quando succede, `cerca` e `get` lo dicono con un hint: `get` ne apre uno e ne riporta il `docno`.
+
+Sui ddl il secondo documento può essere anche altro, e la nota di `ddl get` e `ddl iter` dice quale caso è:
+
+- **una scheda vuota** («Documento n. 1», o senza titolo) accanto al ddl vero: la CLI la scarta e apre quello con l'iter (`ddl iter 18 1251`, la finanziaria 2027-2029);
+- **un atto distinto** con lo stesso numero (`18 1145`: il museo Alessi di Enna e il registro degli operatori in discipline bio-naturali). Per numero si apre solo il primo: controlla che il titolo sia quello che cerchi, e per l'altro usa il `permalink` della sua riga in `ddl cerca --legisl 18 --numero 1145`.
 
 ### Un atto senza numero, ma con la data di una seduta: passa dai sommari
 
@@ -385,7 +390,7 @@ Sugli archivi Icaro — tutti tranne `resoconti`, `sommari` e `convocazioni` —
 **Da citare è `permalink`**, che riapre l'atto in una sessione nuova. Lo porta ogni atto: su `cerca` (JSON e CSV), `get`, `ddl stralci`, `ddl drift`, `deputato profilo`, `commissione dossier` e `novita`, e nella radice di `ddl iter` e `legge cronologia`, dove l'evento `ddl_originario` ha anche quello del ddl. Non costa richieste in più. Gli altri eventi dell'iter non lo ripetono: vale quello della radice.
 
 - Con `get`, `ddl iter` e `ddl_originario` il link usa il `docno`, il numero interno del portale, e apre quel documento.
-- Sulle righe di ricerca, e su `leggi get` e `pareri get`, dove il `docno` non c'è, è la ricerca per legislatura e numero, più l'anno per le leggi e la data per le risoluzioni. Una legge si apre quindi sull'elenco dei suoi articoli, e un ddl con più versioni le mostra tutte.
+- Sulle righe di ricerca, e su `leggi get` e `pareri get`, dove il `docno` non c'è, è la ricerca per legislatura e numero, più l'anno per le leggi e la data per ddl e risoluzioni. Una legge si apre quindi sull'elenco dei suoi articoli, e un ddl con più versioni della stessa data le mostra tutte.
 - `biblioteca` non ha un numero d'atto e non dà `permalink`. Uno store sincronizzato prima di questa versione lo riceve al `sync` successivo.
 
 ```bash
