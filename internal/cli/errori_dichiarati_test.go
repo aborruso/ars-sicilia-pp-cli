@@ -61,3 +61,18 @@ func TestRichiestaCadutaSiDichiara(t *testing.T) {
 		}
 	}
 }
+
+// Con il portale giù del tutto il dossier è un errore, non una commissione senza
+// attività.
+func TestDossierPortaleGiu(t *testing.T) {
+	prima := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = prima })
+	http.DefaultTransport = portaleCaduto{cade: func(*http.Request) bool { return true }}
+	cmd := newNovelCommissioneDossierCmd(&rootFlags{asJSON: true})
+	cmd.SetOut(&bytes.Buffer{})
+	cmd.SetErr(&bytes.Buffer{})
+	cmd.SetArgs([]string{"5", "--legisl", "18"})
+	if err := cmd.Execute(); err == nil || !strings.Contains(err.Error(), "impossibile contattare") {
+		t.Errorf("errore = %v, atteso «impossibile contattare»", err)
+	}
+}

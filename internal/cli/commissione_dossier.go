@@ -7,6 +7,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -268,6 +269,11 @@ func runCommissioneDossier(cmd *cobra.Command, flags *rootFlags, arg string, leg
 			Truncated: &truncated,
 		})
 		if err != nil {
+			// Commissione che l'anagrafica non conosce: la fonte ha risposto, e
+			// dice che non esiste. Ne decide dossierNoMatchError.
+			if ignota := new(icaro.UnresolvedFilterError); errors.As(err, &ignota) {
+				return
+			}
 			report.NonRaggiunti = append(report.NonRaggiunti, label)
 			fmt.Fprintf(os.Stderr, "hint: la sezione %s non è arrivata (%v): manca, non è vuota. Riprova.\n", label, err)
 			return
@@ -324,6 +330,10 @@ func runCommissioneDossier(cmd *cobra.Command, flags *rootFlags, arg string, leg
 	// cercherebbe la cifra 6 in tutti i ddl, mentre "SESTA" è la parola che
 	// compare davvero nell'iter ("Assegnato per esame Commissione SESTA").
 	section(sezioni[3].slug, sezioni[3].label, sezioni[3].params)
+
+	if len(report.NonRaggiunti) == len(sezioni) {
+		return fmt.Errorf("impossibile contattare gli archivi ARS per la commissione %q (problema di rete o servizio non raggiungibile?)", arg)
+	}
 
 	// Solo le sezioni che filtrano davvero per commissione dicono se il termine
 	// ha agganciato qualcosa: la sezione ddl produce righe anche per un nome
