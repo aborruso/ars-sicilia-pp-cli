@@ -61,12 +61,13 @@ ars-sicilia-pp-cli sync --resources leggi,ddl --legisl 18 --max-pages 0
 
 Per cercare anche in altri archivi, aggiungili dopo `--resources`, separati da virgole: per esempio `leggi,ddl,interrogazioni,mozioni`.
 
-**Cinque cose utili da sapere sulla copia:**
+**Sei cose utili da sapere sulla copia:**
 
 - **Non contiene il testo degli atti**, ma una scheda breve per ognuno: numero, data, titolo, una descrizione e il link. Per cercare una parola dentro i testi usa la ricerca sul portale, per esempio `ddl cerca --testo rifiuti --legisl 18`, che non ha bisogno della copia.
 - **Non si aggiorna da sola.** È una fotografia del giorno in cui l'hai fatta. Per aggiornarla ripeti lo stesso comando: i dati nuovi si aggiungono, quelli cambiati si correggono.
 - **Contiene solo ciò che hai scaricato.** Se `search` non trova un atto, può essere che manchi dalla copia. Prima di concludere che non esiste, cercalo sul portale con il comando del suo archivio, per esempio `ddl cerca`.
 - **Indica sempre la legislatura**, con `--legisl 18`. Senza, scarica tutto dal 1947 e ci vuole molto di più.
+- **Non comprende la biblioteca**, che è un catalogo di oltre 80.000 libri e non di atti. Se ti serve, chiedila per nome: `ars-sicilia-pp-cli sync --resources biblioteca --max-pages 0`.
 - **Senza `--max-pages 0` ne scarichi solo una parte**, le prime 5 pagine di ogni archivio.
 
 Con `--deep` legge anche la scheda di ogni disegno di legge, per avere firmatari e stato di avanzamento: ci mette di più, qualche minuto in più per una legislatura.

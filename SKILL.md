@@ -134,7 +134,7 @@ Quasi tutto è in diretta. Il `sync` serve solo a `search` (una parola in tutti 
 ars-sicilia-pp-cli sync --resources ddl --legisl 18 --max-pages 0 --deep
 ```
 
-Metti sempre `--legisl`, o scarica tutto dal 1947, e `--max-pages 0`, o si ferma a 5 pagine per archivio. La copia non si aggiorna da sola: `sync stale` ne dice l'età. Se `search` non trova un atto, cercalo in diretta prima di dire che non c'è. Uno store riempito fino alla versione 2026.12.1 è incompleto: va rifatto.
+Metti sempre `--legisl`, o scarica tutto dal 1947, e `--max-pages 0`, o si ferma a 5 pagine per archivio. La biblioteca resta fuori: si scarica solo con `--resources biblioteca`. La copia non si aggiorna da sola: `sync stale` ne dice l'età. Se `search` non trova un atto, cercalo in diretta prima di dire che non c'è. Uno store riempito fino alla versione 2026.12.1 è incompleto: va rifatto.
 
 ## Codici di uscita
 
