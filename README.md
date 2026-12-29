@@ -183,6 +183,7 @@ La legislatura in corso è la 18; la 17 va dal 2017 al 2022.
 | Domanda | Comando |
 |---|---|
 | A che punto è un disegno di legge? | `ddl iter 18 1153` |
+| Come seguo un disegno di legge nel tempo? | `ddl iter 18 1153 --agent --select feed_rss`: un feed RSS con gli ultimi passaggi (servizio non ufficiale, separato dal portale ARS), solo per gli iter in corso |
 | Da dove nasce una legge? | `legge cronologia 18 26 --anno 2025` |
 | Quali disegni di legge sono stati staccati da un altro? | `ddl stralci 18 1030` |
 | Cosa ha fatto un deputato? | `deputato profilo "Abbate Ignazio" --legisl 18` |
