@@ -38,7 +38,7 @@ Niente da fare qui, salvo eventuale review.
 
 ## Filone B — Email al Segretariato Generale ARS (bozza pronta)
 
-File (2 copie): Desktop `C:\Users\aborr\Desktop\lettera-ars-segretariato.txt` e qui `docs/bd-migration/lettera-ars-segretariato.txt`.
+File: Desktop `C:\Users\aborr\Desktop\lettera-ars-segretariato.txt`.
 
 Stato: bozza **a 2 punti**, testo semplice per PEC (accenti corretti, no ritorni a capo forzati):
 1. Formati riutilizzabili / niente API-open data (esempio verificato: nella lista ddl mancano firmatari completi e iter, presenti solo nella scheda). "Come verificare": `https://dati.ars.sicilia.it/home/cerca/221.jsp`.
