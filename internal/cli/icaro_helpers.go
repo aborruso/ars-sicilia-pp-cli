@@ -1307,10 +1307,11 @@ func firmatariByDoc(ctx context.Context, c *icaro.Client, arc icaro.Archive, rec
 // firmaAssente dice se la scheda non riporta fra i firmatari il nome cercato:
 // l'indice del portale tiene anche le firme decadute (mozione 17/45, De Luca).
 // Tace dove l'assenza non prova nulla: elenco troncato dal portale, o valore che
-// non è un nome ma un tipo di iniziativa (`--firmatario Governativa`).
+// non è un nome: un tipo di iniziativa (`--firmatario Governativa`) o
+// un'espressione di ricerca (`Cracol$`, `Cracolici O Catanzaro`).
 func firmaAssente(doc icaro.Doc, firm []firmatario, cercato string) bool {
 	parole := paroleNome(cercato)
-	if len(parole) == 0 || reFirmTrunc.MatchString(doc.Fields["Firmatari"]) {
+	if len(parole) == 0 || espressioneRicerca(cercato) || reFirmTrunc.MatchString(doc.Fields["Firmatari"]) {
 		return false
 	}
 	testi := []string{doc.Fields["Iniziativa"]}
@@ -1324,6 +1325,15 @@ func firmaAssente(doc icaro.Doc, firm []firmatario, cercato string) bool {
 		}
 	}
 	return true
+}
+
+// espressioneRicerca dice se il valore contiene operatori o caratteri che il
+// motore interpreta, e quindi non si può confrontare come un nome.
+func espressioneRicerca(s string) bool {
+	return slices.ContainsFunc(strings.Fields(s), icaro.IsISISOperator) ||
+		strings.ContainsFunc(s, func(r rune) bool {
+			return !unicode.IsLetter(r) && !unicode.IsSpace(r) && !strings.ContainsRune("'’-.", r)
+		})
 }
 
 // paroleNome spezza un nome in parole minuscole: il portale scrive «D Agostino»
