@@ -48,3 +48,7 @@ bin/
 # file, quindi cio' che non e' scritto qui il publish se lo porta dietro.
 .omp/
 openspec/
+
+# Ontologia OpenARS: licenza non dichiarata, non ripubblicare prima di aver
+# sentito gli autori (vedi il README nella cartella).
+docs/reference/openars/
